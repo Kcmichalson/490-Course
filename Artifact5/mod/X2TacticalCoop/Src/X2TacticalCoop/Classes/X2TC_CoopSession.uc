@@ -40,8 +40,9 @@
 //  gaps over 1.5 s between polls, and each send logs the data types it queued.
 //
 //  Guest abilities go the same way (SendGuestAbility: template, source, primary target,
-//  target locations); the host finds the matching available action and applies it with
-//  ActivateAbility.
+//  target locations, and since 0.9.13 the aiming's movement path, e.g. a melee attack's
+//  tile); the host finds the matching available action and applies it with
+//  ActivateAbility (the path as its PathTiles, XComGameStateContext_Ability.uc L1302-1307).
 //
 //  Shared turn: every soldier belongs to the host until the co-op squad screen
 //  (X2TC_CoopSquadScreen) gives it to the partner (X2TC_CoopOwnership); the host
@@ -258,6 +259,7 @@ var name PendingAbilityName;
 var int PendingAbilitySourceID;
 var int PendingAbilityTargetID;
 var array<vector> PendingAbilityLocations;
+var array<TTile> PendingAbilityPathTiles; // 0.9.13: a melee attack's path from the partner's aiming
 var int PendingAbilitySecond;
 var int AbilitiesReceived;     // host
 var int AbilitiesSent;         // guest
@@ -4066,6 +4068,7 @@ function SendGuestAbility(XComGameStateContext_Ability AbilityContext, int Frame
 	local array<byte> Params;
 	local int i;
 	local vector Loc;
+	local array<TTile> PathTiles;
 
 	if (GuestOrderPending(string(AbilityContext.InputContext.AbilityTemplateName), AbilityContext.InputContext.SourceObject.ObjectID))
 	{
@@ -4082,13 +4085,28 @@ function SendGuestAbility(XComGameStateContext_Ability AbilityContext, int Frame
 		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Round(Loc.Y), Params);
 		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Round(Loc.Z), Params);
 	}
+	// 0.9.13: the movement path the aiming built (a melee attack's chosen tile); without it
+	// the host's game picks its own attack tile, the nearest one
+	// (XComGameStateContext_Ability.uc L1534-1545). Count 0 when there is none.
+	// "the ranger doesn't seem to go to the tile highlighted" -- Kc
+	if (AbilityContext.InputContext.MovementPaths.Length > 0)
+	{
+		PathTiles = AbilityContext.InputContext.MovementPaths[0].MovementTiles;
+	}
+	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(PathTiles.Length, Params);
+	for (i = 0; i < PathTiles.Length; i++)
+	{
+		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(PathTiles[i].X, Params);
+		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(PathTiles[i].Y, Params);
+		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(PathTiles[i].Z, Params);
+	}
 	`XCOMNETMANAGER.SendRemoteCommand(CMD_GUEST_ABILITY, Params);
 	ClearReadySent();
 	LastOwnActionUnitID = AbilityContext.InputContext.SourceObject.ObjectID;
 	LastOwnActionTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	LastOwnActionFrames = FramesNow;
 	AbilitiesSent++;
-	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop guest: captured ability" @ AbilitiesSent @ AbilityContext.InputContext.AbilityTemplateName @ "(unit" @ AbilityContext.InputContext.SourceObject.ObjectID $ ", target" @ AbilityContext.InputContext.PrimaryTarget.ObjectID $ "," @ AbilityContext.InputContext.TargetLocations.Length @ "locations), sent; not applied locally (frames=" $ FramesNow $ ")", , 'X2TC');
+	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop guest: captured ability" @ AbilitiesSent @ AbilityContext.InputContext.AbilityTemplateName @ "(unit" @ AbilityContext.InputContext.SourceObject.ObjectID $ ", target" @ AbilityContext.InputContext.PrimaryTarget.ObjectID $ "," @ AbilityContext.InputContext.TargetLocations.Length @ "locations," @ PathTiles.Length @ "path tiles), sent; not applied locally (frames=" $ FramesNow $ ")", , 'X2TC');
 }
 
 // Host: a guest ability arrived; keep it and try to apply it.
@@ -4097,6 +4115,7 @@ function ReceiveGuestAbility(array<byte> RawParams)
 	local array<byte> Params;
 	local int i, Count;
 	local vector Loc;
+	local TTile Tile;
 
 	if (bAbilityPending)
 	{
@@ -4117,11 +4136,21 @@ function ReceiveGuestAbility(array<byte> RawParams)
 		Loc.Z = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
 		PendingAbilityLocations.AddItem(Loc);
 	}
+	// 0.9.13: the aiming's movement path (count 0 when none).
+	Count = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+	PendingAbilityPathTiles.Length = 0;
+	for (i = 0; i < Count; i++)
+	{
+		Tile.X = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+		Tile.Y = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+		Tile.Z = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+		PendingAbilityPathTiles.AddItem(Tile);
+	}
 
 	AbilitiesReceived++;
 	bAbilityPending = true;
 	PendingAbilitySecond = Seconds;
-	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host: guest ability" @ AbilitiesReceived @ PendingAbilityName @ "received (unit" @ PendingAbilitySourceID $ ", target" @ PendingAbilityTargetID $ "," @ Count @ "locations)", , 'X2TC');
+	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host: guest ability" @ AbilitiesReceived @ PendingAbilityName @ "received (unit" @ PendingAbilitySourceID $ ", target" @ PendingAbilityTargetID $ "," @ PendingAbilityLocations.Length @ "locations," @ PendingAbilityPathTiles.Length @ "path tiles)", , 'X2TC');
 	ClearGuestReady("the partner acted again");
 	TryApplyGuestAbility();
 }
@@ -4141,6 +4170,7 @@ function TryApplyGuestAbility()
 	local string BusyReason;
 	local XComGameState_Ability AbilityState;
 	local AvailableTarget AreaTarget;
+	local array<TTile> UsePath;
 
 	Rules = `TACTICALRULES;
 	UnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(PendingAbilitySourceID));
@@ -4258,9 +4288,28 @@ function TryApplyGuestAbility()
 		}
 	}
 
+	// 0.9.13: a melee attack's path from the partner's aiming, so the unit goes to the tile
+	// the partner picked (with no path the game picks the nearest attack tile,
+	// XComGameStateContext_Ability.uc L1534-1545; a path is used as given, L1548-1554).
+	// Only if the path starts at the unit's tile here; otherwise the game picks, as before.
+	UsePath.Length = 0;
+	if (PendingAbilityPathTiles.Length > 1)
+	{
+		if (PendingAbilityPathTiles[0] == UnitState.TileLocation)
+		{
+			UsePath = PendingAbilityPathTiles;
+			`log("Coop host: guest ability" @ AbilitiesReceived @ PendingAbilityName @ "melee path of" @ UsePath.Length @ "tiles used (to" @ UsePath[UsePath.Length - 1].X $ "," $ UsePath[UsePath.Length - 1].Y $ "," $ UsePath[UsePath.Length - 1].Z $ ")", , 'X2TC');
+		}
+		else
+		{
+			`log("Coop host: guest ability" @ AbilitiesReceived @ PendingAbilityName @ "path starts at" @ PendingAbilityPathTiles[0].X $ "," $ PendingAbilityPathTiles[0].Y $ "," $ PendingAbilityPathTiles[0].Z
+				@ "but the unit is at" @ UnitState.TileLocation.X $ "," $ UnitState.TileLocation.Y $ "," $ UnitState.TileLocation.Z $ "; the game picks the tile", , 'X2TC');
+		}
+	}
+
 	FramesBefore = `XCOMHISTORY.GetNumGameStates();
 	bAbilityPending = false;
-	if (class'XComGameStateContext_Ability'.static.ActivateAbility(Action, TargetIndex, PendingAbilityLocations))
+	if (class'XComGameStateContext_Ability'.static.ActivateAbility(Action, TargetIndex, PendingAbilityLocations, none, UsePath))
 	{
 		if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host: guest ability" @ AbilitiesReceived @ PendingAbilityName @ "applied (unit" @ PendingAbilitySourceID $ ", target index" @ TargetIndex $ ", waited" @ (Seconds - PendingAbilitySecond) $ "s), frames" @ FramesBefore @ "->" @ `XCOMHISTORY.GetNumGameStates(), , 'X2TC');
 		SendMoveResult(true, string(PendingAbilityName) @ "unit" @ PendingAbilitySourceID);

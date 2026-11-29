@@ -7808,3 +7808,57 @@ followed until the partner joined.
   - **How It Was Verified:** greps of both m4-0912 logs at the times
     cited; reads of X2TC_CoopSession L4225-4269 and
     XComGameStateContext_Ability.uc L1302-1310.
+
+### 2026-11-29 — Session 8 (continued): 0.9.13 written (not built or tested)
+- **Committed by Kc:** 0.9.12.
+- **Planned:** plans/m4-plan.md "0.9.13: the partner's melee goes to the
+  tile picked while aiming" (approved by Kc).
+- **Changed (X2TC_CoopSession):**
+  - **SendGuestAbility:** after the target locations, the message
+    carries `InputContext.MovementPaths[0].MovementTiles` (a count, then
+    X/Y/Z per tile; 0 when there's none). The capture log line shows "N
+    path tiles".
+  - **ReceiveGuestAbility:** reads them into the new
+    `PendingAbilityPathTiles`; the log line shows the count.
+  - **TryApplyGuestAbility:** passes the path to `ActivateAbility` as
+    `PathTiles`, only if it has more than one tile and starts at the
+    unit's tile on the host.
+    - Used: "melee path of N tiles used (to X,Y,Z)".
+    - Not used: "path starts at ... but the unit is at ...; the game
+      picks the tile".
+  - Header text updated. Version 0.9.13, verbose still on.
+  - No fix switch: the path is used only when it starts at the unit's
+    tile.
+- **Checks:** `tools/check_unrealscript.py` over both changed classes: 0
+  problems. Line endings: all CRLF. I re-read the new lines for the
+  error kind the script misses (operator precedence, types): none found.
+  Not built or tested.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "Committed, put the ranger fix in, it's an easy thing to
+    test ."
+    - **Provided:** the plan saved, 0.9.13 written, and a test checklist.
+  - **Misreads / rule breaks:** none noticed. No fix switch, a choice
+    recorded above.
+  - **How It Was Verified:** the syntax check, a line-ending count, and
+    XComGameStateContext_Ability.uc L1302-1310 and L1530-1554. Kc's build
+    is the compile check.
+
+### 2026-11-29 — Session 8 (continued): 0.9.13 run read (no code)
+- **Test:** 0.9.13 on both PCs (version lines, ping 0.9.13/0.9.13), build
+  8270065. PC host, laptop partner. Logs: local/m4-logs/m4-0913-pc-1.log
+  and m4-0913-laptop-1.log. It compiled (Kc built it).
+- **Kc's report:** "Ranger went to the tile I picked".
+- **Found (test-backed):** the melee path fix works.
+  - Slash 1: the laptop sent 15 path tiles (laptop 229.98 s). The PC
+    used them, "melee path of 15 tiles used (to 41,23,1)", and applied it
+    (pc 226.81-226.86 s).
+  - Slash 2: 4 path tiles, used (to 39,21,1) and applied (pc
+    266.64-266.65 s).
+  - No "path starts at ... the game picks" line and no refusals.
+- **Changed:** nothing.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "Ranger went to the tile I picked, logs attached"
+    - **Provided:** the log check above and a commit message.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** greps of both m4-0913 logs for the version,
+    path and applied lines at the times cited.

@@ -1935,3 +1935,28 @@ action points.
 - The alien turn doesn't stop on the MEC.
 - On the next XCOM turn the PC can select and move the MEC. It's a
   non-soldier, so it's the host's.
+
+## 0.9.13: the partner's melee goes to the tile picked while aiming (approved by Kc, 2026-11-29)
+**Kc:** "Committed, put the ranger fix in, it's an easy thing to test." From
+the 0.9.12 run (LOG.md, 2026-11-29): the partner's Ranger slash went to the
+nearest tile, not the one picked.
+
+1. **Guest (SendGuestAbility):** after the target locations, the ability
+   message carries the movement path the aiming built:
+   `InputContext.MovementPaths[0].MovementTiles`, as a count and then
+   X/Y/Z per tile. The count is 0 when there is no path. Both PCs run the
+   same version (the join check), so the format can change.
+2. **Host (ReceiveGuestAbility / TryApplyGuestAbility):** reads the tiles
+   and passes them to `ActivateAbility` as `PathTiles`
+   (XComGameStateContext_Ability.uc L1302-1307). With a path, the game
+   uses it (L1548-1554) instead of picking its own attack tile
+   (L1534-1545).
+   - The path is used only if its first tile is the unit's tile on the
+     host. Otherwise the host logs it and lets the game pick, as now.
+3. Version 0.9.13, verbose still on.
+
+Not in 0.9.13: waypoints (Ctrl+right-click), which are after 1.0.
+
+**Test (Kc):** from the laptop, a Ranger slash where several attack tiles
+are valid, picking one that isn't the nearest. The Ranger should go to
+that tile on both PCs. The PC log shows "melee path of N tiles used".

@@ -8882,3 +8882,231 @@ followed until the partner joined.
   - **How It Was Verified:** the build log (it copies the built mod to
     the game) and the X2TC_CoopOwnerMemory note in the shipped
     Owners.ini.
+
+### 2026-11-29 — Session 8 (continued): AML error after subscribing (no code)
+- **Kc:** [AML list: "Fireteam: Networked Co-Op", Author Unknown, ID
+  X2TacticalCoop, State New, Size -1 bytes; the two Highlanders OK]
+  [AML 1.6.0 crash: NullReferenceException in
+  MainForm.UpdateConflictsForMods when ticking the mod].
+- **Read:** -1 bytes and Author Unknown look like AML listing the Workshop
+  item before its files are on disk (still downloading, or held by
+  Steam's content check). **Guess:** AML's conflict check crashes on that
+  empty entry. AML is a third-party launcher; nothing in the mod is
+  involved.
+- **Advised:** let Steam finish the download (Steam > Downloads); check
+  steamapps\workshop\content8500847962847 has the mod's files;
+  restart AML; tick it again. If AML still shows -1 bytes, unsubscribe
+  and resubscribe, or check that the content check has finished.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** [screenshot and the AML error report above, no text]
+    - **Provided:** the advice above.
+  - **Misreads / rule breaks:** none noticed. The workshop content folder
+    isn't in my allowed read list, so Kc checks it.
+  - **How It Was Verified:** reading the screenshot and stack trace only.
+
+### 2026-11-29 — Session 8 (continued): Workshop copy loads; test list (no code)
+- **Kc:** "yes it works now, what to test" (the AML entry resolved after
+  the download).
+- **Provided:** a short Workshop-copy test on both PCs: load path in
+  Launch.log, the launcher title, CO-OP (v1.0.0) on both, a Steam invite
+  join if a second account is available (else IP), a squad split, a few
+  actions, one hack, LEAVE and rejoin, mission end, and the main menu
+  return. Send both logs.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the checklist.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** not applicable (a test plan).
+
+### 2026-11-29 — Session 8 (continued): Workshop copy tested (release ready)
+- **Test:** the Workshop item 3847962847 on both PCs, build 8270065.
+  Logs: local/m4-logs/m4-100-pc-2.log, m4-100-laptop-2.log. Skirmish
+  Plot_CTY_Council_LgObj_Canal.
+- **Kc:** "logs attached good to go?"
+- **Found (test-backed):**
+  - Both loaded the Workshop copy: "Checking DLC installation for
+    ...\steamapps\workshop\content8500847962847" (pc L106,
+    laptop L103); version 1.0.0; mods and DLC matched on both joins.
+  - HOST (STEAM) created a Steam session (pc 103.00 s), then Kc switched
+    to HOST BY IP (128.53 s). No Steam join was made (no second account),
+    so a Steam invite join is still last tested in 0.9.8.
+  - Join: 268 frames (pc 135.86 s), following at 143.49 s; units 27 and
+    21 to P2. The laptop's hack showed the host's roll 56 (63%,
+    Distraction; laptop 165.13 s).
+  - Leave 1: the laptop left through the pause menu (Escape at 178.38 s,
+    "returning to Entry" 180.93 s), not LEAVE. The host logged "can
+    rejoin" (254.41 s). Rejoin: 881 frames (271.89 s), following at
+    280.76 s.
+  - Leave 2: LEAVE (laptop 241.13 s; pc 314.51 s).
+  - No refusals, mod errors or AI-group redscreens. Mission end wasn't
+    played this run; it was covered by 0.9.14 and 1.0.0 part C.
+- **Verdict given:** ready to go Public after the Discord look-over.
+  Remaining risk: a Steam-invite join on 1.0.0 is untested.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the findings and the verdict.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** greps of both m4-100-*-2 logs (load paths,
+    version, host, join, owners, hack, leave and warning lines) and reads
+    around pc 290-300, 520-532, 3385-3402 and laptop 425-452.
+
+### 2026-11-29 — Session 8 (continued): GitHub README in Kc's own words (chat only)
+- **Kc:** [their current GitHub README, pasted] "Update this readme for
+  me please on the github, just give it to me back in a code block, only
+  use my own words."
+- **Provided (chat only, no file):** Kc's README with:
+  - the version line updated to 1.0.0 and the Workshop link;
+  - the narrative line removed (fixed in 0.8.9/0.9.3);
+  - known limitations and bug reports taken from Kc's own Workshop text
+    (LWOTC, skip-ahead, host-owned units, hacks, quicksave, verbose log,
+    the Discord link);
+  - Kc's "Credits" lines.
+
+  New words are kept to the version line and the section headings
+  already in Kc's README.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the code block.
+  - **Misreads / rule breaks:** none noticed. My earlier
+    release/github-readme.md draft used my own wording; this version
+    follows Kc's.
+  - **How It Was Verified:** each added line matched to Kc's Workshop
+    text (their pasted description and page screenshots).
+
+### 2026-11-29 — Session 8 (continued): live Workshop page checked (no code)
+- **Kc:** "Can you look at the workshop link live now and check it looks
+  good on your end?"
+- **Checked (built-in browser, not signed in):**
+  https://steamcommunity.com/sharedfiles/filedetails/?id=3847962847 loads
+  for a visitor, so it's public. Title "[WOTC] Fireteam: Networked
+  Co-Op"; icon preview; tags War of the Chosen, Gameplay; 1.598 MB;
+  posted Nov 29 @ 4:21am.
+  - Required DLC: War of the Chosen. Required item:
+    X2WOTCCommunityHighlander v1.32.0.
+  - 5 media items (the strip); the "Bug reports & feedback" discussion
+    is listed.
+  - The description renders as headings and bullet lists. Kc's final
+    text drops the Discord link (logs "via Pastebin or equivalent") and
+    keeps "I am currently working on this" for LWOTC.
+  - No GitHub link in the page's Links section (only in Credits).
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the check above.
+  - **Misreads / rule breaks:** none noticed. I only read the public
+    page; nothing was clicked or submitted.
+  - **How It Was Verified:** get_page_text, a screenshot, a find for
+    "Highlander", and a read-only DOM query (required items/DLC, media
+    count).
+
+### 2026-11-29 — Session 8 (continued): is releasing risky? (no code)
+- **Kc:** "And theres nothing bad or risky or otherwise bad about
+  releasing this mod right? Nothing in the code to hunt me for or
+  somethin??"
+- **Checked:**
+  - The shipped mod (mod/X2TacticalCoop and the built folder) has no
+    personal paths, IPs, emails, tokens or URLs. A grep found only the
+    MSBuild xmlns in the x2proj.
+  - No game or SDK files: comments cite SDK paths and line numbers only.
+  - No outside network calls (no HttpRequest/TcpLink). The only
+    connection is the game's own peer-to-peer link between the two
+    players.
+  - The only file it writes is the owner memory (StaticSaveConfig,
+    X2TC_CoopOwnerMemory L115) in the player's own config folder.
+  - ConsoleCommand is used for the game's map-open and "get" network
+    settings.
+- **Found (from code):** the client runs the host's
+  BattleData.m_strMapCommand through ConsoleCommand
+  (X2TC_CoopSession ~L2611-2616). The game's own multiplayer lobby does
+  the same (UIMPShell_Lobby.uc L754). **Guess:** a malicious host could
+  put other console commands in it. Low risk, since you only join hosts
+  you choose. A possible after-1.0 hardening: accept only an "open "
+  command.
+- **Also noted:** Launch.log holds the Windows user name in paths and
+  local IPs. People posting logs publicly may want to trim those.
+- **Answer given:** nothing found that's dangerous or embarrassing; the
+  legal limits from CLAUDE.md are met (free, unofficial, no game files).
+  This is not legal advice.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the assessment above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** greps of mod/X2TacticalCoop for personal
+    data, URLs, ConsoleCommand, SaveConfig and HttpRequest; reads of
+    X2TC_CoopSession L2596-2618 and the SDK's m_strMapCommand callers.
+
+### 2026-11-29 — Session 8 (continued): pre-public code look-through (no code changed yet)
+- **Kc (mid-turn):** "Before it releases public, please do a full code
+  look-through for any personal information, claudisms, or any quick
+  tweaks that won't break the game etc."
+- **Correction:** the Workshop page already loads for a signed-out
+  visitor (checked this session), so it's Public or Unlisted.
+- **Scanned:** all shipped files (mod/X2TacticalCoop: 37 classes, 12,631
+  lines, config, localization, x2proj).
+  - **Personal info:** none. No paths, IPs, emails, tokens, friends'
+    names or course mentions. The 20 "-- Kc" comment quotes are bug
+    notes (Kc OK'd them).
+  - **Claude/Anthropic/LOG.md/CLAUDE.md:** 0.
+  - **Dev-process references** (comments only): plans/m4-plan.md
+    (Pacer L4, SkipAhead L4), research/*.md (NarrativeSync L4, Session
+    L569), milestone names "M2"/"M4" (Pacer L5, MPTraceListener L4/L12),
+    and Kc's test-log citations with "laptop" (ReplayMgr L154, Session
+    L3636). These point at files that aren't in the mod's repo.
+  - **Player-visible text:** reviewed every menu, dialog, status and
+    fix label. Only one oddity: the version-mismatch dialog says "This PC
+    runs X2TacticalCoop" (Session L2310).
+  - The MP and Match trace listeners' screen lines are already
+    Verbose-gated (0 in m4-100-pc-2.log).
+- **Proposed quick tweaks (waiting for Kc):**
+  - **A. Comments only:** reword the ~10 dev-process references above.
+  - **B. Text and logs:**
+    - the mismatch dialog says "Fireteam";
+    - the host's misleading "submitted StandardMove (roll 0)" line is
+      reworded;
+    - the two compiler warnings are fixed (`NextY = 0` in
+      X2TC_CoopMenu.Relayout; `Empty.Length = 0` in X2TC_CoopSPRules).
+  - **C. Small logic, needs a join test:** the client runs the host's
+    map command only if it starts with "open " and has no "|"; the
+    client skips the "HOST DISCONNECTED" dialog after its own LEAVE.
+
+  All of them need a rebuild, a re-upload to 3847962847 and one quick
+  join.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above (sent mid-turn during the risk check).
+    - **Provided:** the scan results and the A/B/C proposal.
+  - **Misreads / rule breaks:** one command used `cd` and moved the
+    working folder (read-only use).
+  - **How It Was Verified:** pattern greps over the shipped files; reads
+    of the hits; a string extraction of the UI texts; a grep count of the
+    screen lines in m4-100-pc-2.log.
+
+### 2026-11-29 — Session 8 (continued): release as-is; tweaks deferred (no code)
+- **Kc:** "Okay, just leave it as is until the next patch I think. No
+  security risk releasing it as-is right?"
+- **Decision (Kc):** the A/B/C tweaks from the look-through move to the
+  next patch.
+- **Answer given (guess where marked):**
+  - No meaningful risk for normal use.
+  - **The theoretical case:** a client who joins a malicious host runs
+    that host's map command as a console command. That's the same as the
+    stock MP lobby (UIMPShell_Lobby.uc L754), and it needs the player to
+    join that host.
+  - **Guess:** in a normal launch (no -allowConsole), a console command
+    can at most change map, disconnect or quit the game; it can't run
+    programs or touch files. Not verified.
+  - **The other direction:** the host checks every client action through
+    the game's own availability rules, so a modified client could at
+    most cheat inside that session.
+  - **Port:** the listen port (7777) opens only while hosting, and only
+    the game's own network code listens on it.
+  - **Advice:** play with people you know; option C is the first item
+    for the next patch.
+- **After-1.0 list:** + the map-command guard, + no HOST DISCONNECTED
+  dialog after one's own LEAVE, + the comment cleanup, the mismatch text,
+  the hack log line and the two compiler warnings.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the answer above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** the code reads from the look-through
+    (X2TC_CoopSession L2596-2618, TryApplyGuestAbility) and the SDK's
+    lobby line; the console-command limits are a guess.

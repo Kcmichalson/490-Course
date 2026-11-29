@@ -539,13 +539,13 @@
         <div class="sleeve">Artifact 4</div>
       </div>
 
-      <!-- Artifact 5: X2 Tactical Co-op -->
+      <!-- Artifact 5: Fireteam: Networked Co-Op -->
       <div class="artifact-slot" data-bg="idea5">
         <div class="card">
-          <div class="card-title">X2 Tactical Co-op</div>
+          <div class="card-title">Fireteam: Networked Co-Op</div>
           <div class="card-subtitle">Artifact 5: The Moonshot</div>
           <div class="card-desc">
-            A networked co-op mod for XCOM 2: War of the Chosen where two players each run their own game and play the same mission together.
+            A co-op mod for XCOM 2: War of the Chosen, released on the Steam Workshop, where two players on their own PCs command one squad in the same mission.
           </div>
           <button class="card-btn inspect-trigger" data-artifact="5">Inspect</button>
         </div>
@@ -739,7 +739,8 @@
 
     // Centralized artifact details and reflections.
     // Fields: title, desc, reflection, link (repository; '#' hides it),
-    // optional appLink (live app; adds an "Open App" button),
+    // optional appLink (live app; adds an "Open App" button) with optional
+    // appLabel (replaces the "Open App" text, e.g. for a Workshop page),
     // and optional videoLink (demo video; adds a "Watch Demo" button).
     const ARTIFACT_DATA = {
       1: {
@@ -771,10 +772,11 @@
       },
       5: {
         title: "Artifact 5: The Moonshot",
-        desc: "A networked co-op mod for XCOM 2: War of the Chosen, whose multiplayer Firaxis switched off in 2022. Each player runs their own copy of the game on their own PC: the host runs the mission, the partner’s game follows it live, and the partner’s orders are sent to the host and applied there, with no screen streaming.",
-        reflection: "Firaxis switched off XCOM 2’s multiplayer in 2022, but the code still ships with the game. I found the route into the multiplayer menu is blocked, but a different way of loading it (ClientTravel) works on the current build without the beta branch, and I played a full 1v1 with a friend that way. From there I built a direct connection and then Steam invites, and played a full mission with a friend over Steam. Each player controls their own soldiers, a blue FRIENDLY ACTION banner shows when the partner is acting, and only the host ends the turn, while the partner can signal they’re ready. I tested on my PC plus a laptop running Steam offline, with trace logging and a version check so mismatched builds can’t connect. I coordinated with the author of the community’s PvP multiplayer mod, who left campaign co-op to me, and shared progress on the XCOM 2 Modding Discord. I built it with Claude Code in the desktop app, using the official SDK, X2ModBuildCommon and the Community Highlander. Still to do: co-op in full campaign missions, polish, and more playtesting before the final deadline.",
+        desc: "Fireteam: Networked Co-Op adds two-player co-op to XCOM 2: War of the Chosen tactical missions, whose multiplayer Firaxis switched off in 2022. Each player runs the game on their own PC: the host runs the mission, the partner’s game follows it live, and the partner’s orders are sent to the host and applied there, with no screen streaming.",
+        reflection: "Firaxis switched off XCOM 2’s multiplayer in 2022, but the code still ships with the game. I found the route into the multiplayer menu is blocked, but a different way of loading it (ClientTravel) works on the current build without the beta branch, and I played a full 1v1 with a friend that way. From there I built a direct connection and Steam invites, gave each player their own soldiers, and played a full mission with a friend over Steam. Getting to a release took over 20 test builds on my PC and a laptop running Steam offline: campaign missions whose results stay in the host’s campaign, the Chosen’s cutscenes on both screens, hacks, leaving and rejoining mid-mission, and skipping ahead when the partner falls behind on long enemy turns. On November 29 I released 1.0.0 on the Steam Workshop, tested the Workshop copy on both PCs, and checked the shipped code for personal information and security risks before making it public. I coordinated with the author of the community’s PvP multiplayer mod, who left campaign co-op to me, and shared progress on the XCOM 2 Modding Discord. I built it with Claude Code in the desktop app, using the official SDK, X2ModBuildCommon and the Community Highlander. Next is a patch with the small fixes that review turned up, and for the future I’m considering expanding co-op to the strategy layer, possibly as a separate mod that works alongside Fireteam.",
         link: "https://github.com/Kcmichalson/490-Course/tree/main/Artifact5",
-        videoLink: "https://drive.google.com/file/d/17Di8bRUcI5ABWVI6vpyTi9JvARXON2LF/view?usp=sharing"
+        appLink: "https://steamcommunity.com/sharedfiles/filedetails/?id=3847962847",
+        appLabel: "Open Workshop Page"
       }
     };
 
@@ -808,6 +810,7 @@
 
                         const appLinkElement = document.getElementById('inspectAppLink');
                         appLinkElement.href = artifactRecord.appLink || '#';
+                        appLinkElement.textContent = (artifactRecord.appLabel || 'Open App') + ' →';
                         appLinkElement.style.display = artifactRecord.appLink ? 'inline-block' : 'none';
 
                         const videoLinkElement = document.getElementById('inspectVideoLink');

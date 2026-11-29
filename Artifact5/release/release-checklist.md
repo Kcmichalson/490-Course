@@ -48,5 +48,7 @@ Updated 2026-11-29 for the 1.0.0 build.
       chat); the Highlander listed as a required item.
 - [ ] Put the Workshop item's ID into `SteamPublishID` in the x2proj, so
       later builds keep it.
-- [ ] Subscribe from a clean setup and run one mission to check it loads.
+- [x] Subscribed with the local copy removed; the Workshop copy loaded on
+      both PCs (2026-11-29, m4-100-*-2 logs). A Steam-invite join on
+      1.0.0 is still untested (no second account).
 - [ ] Record the Workshop link and build ID in LOG.md.

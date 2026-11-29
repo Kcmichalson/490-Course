@@ -142,6 +142,8 @@ function BuildOrder()
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_PARTNER_LOOKAT);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_HACK_ROUTING);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_HACK_NO_CLICK);
+	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_HACK_METER);
+	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_MC_GROUP);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_SP_RULES);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_FLANK_CRIT);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_SUPPRESSION);

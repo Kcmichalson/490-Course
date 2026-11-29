@@ -116,6 +116,52 @@ simulated event StartReplay(int SessionStartStateIndex)
 	class'X2TC_CoopInput'.static.Install();
 }
 
+// 0.9.6b: the partner's tutorial mode (on during XCOM's input phase) made the game build
+// the tutorial's evac movie for any EVAC (X2Ability_DefaultAbilitySet.uc L2782-2785:
+// `REPLAY.bInTutorial), which blacked out the map. Tutorial mode is off while a step that
+// includes an evac builds its visualization.
+simulated event StepReplayForward(bool bStepAll = false)
+{
+	local bool bWasTutorial;
+
+	bWasTutorial = bInTutorial;
+	if (bInTutorial && NextFramesHaveEvac())
+	{
+		bInTutorial = false;
+		`log("Coop follower: an evac is next; tutorial mode off while it's built (frame" @ (CurrentHistoryFrame + 1) $ ")", , 'X2TC');
+	}
+	super.StepReplayForward(bStepAll);
+	bInTutorial = bWasTutorial;
+}
+
+function bool NextFramesHaveEvac()
+{
+	local XComGameStateHistory History;
+	local XComGameStateContext_Ability AbilityContext;
+	local string AbilityName;
+	local int Frame, Last;
+
+	History = `XCOMHISTORY;
+	Last = Min(StepForwardStopFrame, History.GetNumGameStates() - 1);
+	for (Frame = CurrentHistoryFrame + 1; Frame <= Last; Frame++)
+	{
+		AbilityContext = XComGameStateContext_Ability(History.GetGameStateFromHistory(Frame).GetContext());
+		if (AbilityContext == none)
+		{
+			continue;
+		}
+		// 0.9.10: in capitals. Names print in the case the game first used ("EVAC";
+		// 0.9.9 run, laptop-2 1176.83), and InStr is case-sensitive, so "Evac" never
+		// matched and the tutorial's movie still played.
+		AbilityName = Caps(string(AbilityContext.InputContext.AbilityTemplateName));
+		if (InStr(AbilityName, "EVAC") != -1 && AbilityName != "PLACEEVACZONE")
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 function ScanTurnBegins()
 {
 	local int EndFrame;
@@ -1203,6 +1249,9 @@ function bool SendHackChoiceIfHack(XComGameStateContext_Ability AbilityContext, 
 	{
 		`log("Coop follower: captured" @ TemplateName @ "from this PC's hack screen (reward option" @ HackScreen.SelectedHackRewardOption $ "); sending the choice, not the ability", , 'X2TC');
 		Session.SendHackChoice(HackScreen.SelectedHackRewardOption);
+		// 0.9.9: this PC's roll (made for this context) isn't the one that counts; the
+		// meter waits for the host's (switch "Hacks: the partner's meter shows the host's roll").
+		Session.MuteHackMeter(HackScreen);
 		return true;
 	}
 	if (HackScreen.CancelHackAbility != none && TemplateName == HackScreen.CancelHackAbility.GetMyTemplateName())

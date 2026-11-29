@@ -178,6 +178,7 @@ function RefreshRows()
 	// Test switch: host only, and only before the partner follows.
 	SettingRows[3].UpdateDataCheckbox("SYNC: NEW FRAMES (test; set before the partner joins)", "", Session != none && Session.GetSetting(class'X2TC_CoopSession'.const.SETTING_NEW_FRAMES), OnSettingCheckbox);
 	SettingRows[3].SetDisabled(!bHost || !bCanEdit || (Session != none && Session.bGuestFollowing));
+	SettingRows[3].Hide(); // 0.9.8: removed (it crashed the partner, 0.9.1 run)
 }
 
 // "Name (Class)" for a soldier row.

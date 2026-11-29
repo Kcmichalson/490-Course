@@ -96,6 +96,16 @@ function Feed(XComGameStateNetworkManager NetworkMgr)
 	}
 }
 
+// 0.9.8: the partner left; its held bunches go nowhere.
+function DropHeld(string Why)
+{
+	if (Held.Length > 0)
+	{
+		`log("Coop pacer: dropped" @ Held.Length @ "held bunches (" $ Why $ ")", , 'X2TC');
+		Held.Length = 0;
+	}
+}
+
 // Anything held (for the session's logs and checks).
 function bool IsHolding()
 {

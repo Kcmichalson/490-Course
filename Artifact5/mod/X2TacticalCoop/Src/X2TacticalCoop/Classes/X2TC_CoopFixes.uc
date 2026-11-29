@@ -53,7 +53,9 @@ const FIX_INVITE_DIRECT = 23; // a co-op Steam invite joins without CO-OP, JOIN 
 const FIX_TARGET_REFRESH = 24; // the partner rebuilds its targets once caught up
 const FIX_CATCH_UP = 25;      // the game's fast mode on the partner while it's behind
 const FIX_SKIP_AHEAD = 26;     // 0.9.6: the partner jumps to the newest frame when far behind
-const FIX_COUNT = 27;
+const FIX_HACK_METER = 27;     // 0.9.9: the partner's hack meter shows the host's roll
+const FIX_MC_GROUP = 28;       // 0.9.11: a mind-controlled unit leaves its old AI group (host)
+const FIX_COUNT = 29;
 
 // The Verbose log switch at launch (true: playtest builds; false: 1.0).
 const VERBOSE_DEFAULT = true;
@@ -88,6 +90,8 @@ var config bool bInviteDirectOff;
 var config bool bSkipAheadOff;
 var config bool bTargetRefreshOff;
 var config bool bCatchUpOff;
+var config bool bHackMeterOff;
+var config bool bMCGroupOff;
 var config bool bCameraOverrideRan; // diagnostics: X2TC_Action_CameraFollowUnit has run this launch
 var config bool bVerboseFlipped;    // true once the Verbose log switch differs from VERBOSE_DEFAULT
 
@@ -156,6 +160,8 @@ static function bool GetSwitch(int Fix)
 		case FIX_TARGET_REFRESH: return !default.bTargetRefreshOff;
 		case FIX_CATCH_UP:       return !default.bCatchUpOff;
 		case FIX_SKIP_AHEAD:     return !default.bSkipAheadOff;
+		case FIX_HACK_METER:     return !default.bHackMeterOff;
+		case FIX_MC_GROUP:       return !default.bMCGroupOff;
 	}
 	return false;
 }
@@ -191,6 +197,8 @@ static function SetSwitch(int Fix, bool bOn)
 		case FIX_TARGET_REFRESH: default.bTargetRefreshOff = !bOn; break;
 		case FIX_CATCH_UP:       default.bCatchUpOff = !bOn; break;
 		case FIX_SKIP_AHEAD:     default.bSkipAheadOff = !bOn; break;
+		case FIX_HACK_METER:     default.bHackMeterOff = !bOn; break;
+		case FIX_MC_GROUP:       default.bMCGroupOff = !bOn; break;
 		default: return;
 	}
 	`log("Coop fixes: " $ FixName(Fix) @ "switched" @ (bOn ? "ON" : "OFF") $ ";" @ StateText(), , 'X2TC');
@@ -234,6 +242,8 @@ static function string FixName(int Fix)
 		case FIX_TARGET_REFRESH: return "Partner: refresh targets once caught up";
 		case FIX_CATCH_UP:       return "Partner screen: fast mode while behind";
 		case FIX_SKIP_AHEAD:     return "Partner screen: skip ahead when far behind";
+		case FIX_HACK_METER:     return "Hacks: the partner's meter shows the host's roll";
+		case FIX_MC_GROUP:       return "Mind control: the unit leaves its old group";
 	}
 	return "unknown fix" @ Fix;
 }
@@ -283,6 +293,8 @@ static function string ShortName(int Fix)
 		case FIX_TARGET_REFRESH: return "target refresh";
 		case FIX_CATCH_UP:       return "catch up";
 		case FIX_SKIP_AHEAD:     return "skip ahead";
+		case FIX_HACK_METER:     return "hack meter";
+		case FIX_MC_GROUP:       return "mc group";
 	}
 	return "fix" $ Fix;
 }

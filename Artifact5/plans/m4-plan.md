@@ -1742,4 +1742,196 @@ lobby, the crate airlift and the partner's tower-hack reward are after
 X2TC_CoopCatchUp.Update every sample); switch FIX_SKIP_AHEAD (27 in all).
 **Guess:** that JumpReplayToFrame also clears the actions still queued. The
 log line after each jump shows the oldest playing frame, which checks it.
+(0.9.6 run: confirmed. Only the long-running X2Action_TargetDefinition was
+left after each of 36 jumps.)
 
+## 0.9.8: stability for 1.0 (approved by Kc, 2026-11-28)
+**Kc:** "Let's push up 1.0 release for today/tomorrow if possible, by the
+29th." On the deferral list: "Please keep the other stuff you're trying to
+leave out, it can be done in one or two versions." On the host's lock: "I
+think the issue was moreso getting stuck in a 'Friendly Action' loop where
+the action never ended and I couldn't do anything."
+
+From research/m4-review-2026-11-28.md:
+1. **The host after the partner leaves:**
+   - OwnershipOn is on for the host only while a partner follows;
+   - the guest-gone branch unlocks the host, hides FRIENDLY ACTION,
+     re-enables End Turn, and drops the pacer's held bunches.
+
+   The 0.9.6 log shows the banner shown at 819 s and never hidden after the
+   partner left at 876 s.
+2. **Order guard:**
+   - a refused order clears it;
+   - the cap is 8 s (was 15);
+   - it resets with the session and on a clock reset;
+   - a dropped move's moving mark is cleared at the next poll.
+3. **Skip ahead:**
+   - turn starts not built yet are key frames;
+   - a key frame already built means no jump, and a jump never goes
+     backwards;
+   - ScanTurnBegins and GuestCheckHackResult run after a jump.
+4. **SYNC: NEW FRAMES** removed: the row is hidden, and turning it on is
+   refused.
+5. **Steam:** a join waits for the old 'Game' session to finish closing
+   (OnOldGameDestroyed). If closing fails, a message replaces a retry loop.
+6. **Status:** only one status line at a time.
+7. Version 0.9.8, verbose still on for the test. 1.0.0 flips verbose and
+   the version only.
+
+Not in 0.9.8: the online-check clear stays as it is (it works); the
+after-1.0 list is unchanged.
+
+## 0.9.9: hack meter, stuck cursor, deaths in skip ahead (approved by Kc, 2026-11-28)
+**Kc:** "If possible, try to fix the hack meter issue. The rest can wait."
+Then: "Go for it. make any changes you deem suitable. Then I'll test it on
+my laptop and PC." From the 0.9.8 run (LOG.md, 2026-11-28).
+
+1. **Hack meter (new switch "Hacks: the partner's meter shows the host's
+   roll"):**
+   - The partner's own Hack button runs `InitiateHack`, which rolls
+     locally and fills the meter from that roll (Highlander
+     UIHackingScreen.uc L585-637). The host rolls again, and only the
+     host's roll counts.
+   - When the mod captures the partner's FinalizeHack (it sends the
+     choice), it points the screen's `MCPath` at an unused name. The rest
+     of `InitiateHack`'s meter calls then go nowhere. It restores the
+     path at the next poll and shows "hack sent; waiting for the host's
+     roll".
+   - When the replay reaches the host's FinalizeHack frame, the partner's
+     screen makes the same calls as L623-635 with the host's roll
+     (`ResultContext.StatContestResult`), the partner's chosen reward and
+     success or fail. On a fail the meter shows the true roll; the game's
+     cosmetic second roll (L620) is local to each PC.
+   - Safeguard: if the screen hasn't closed 15 s after the roll is shown,
+     the mod releases it anyway.
+   - **Guess:** a Flash call to a missing path is ignored. The switch
+     turns the fix off without a rebuild.
+2. **Stuck cursor (part of the "Hacks" switch):**
+   - `ReleaseHeldHack` clears the screen's 3.3 s timer
+     (`StartScaryComputerLoopAkEvent`, L190/L231-240), which set
+     "hack UI busy" again after an early release.
+   - A once-a-second check on both PCs: if the flag is on in two checks
+     in a row while no hack screen, dialog or modal screen is open and no
+     friendly-fire prompt is waiting, clear it with `SetHackUIBusy(false)`
+     and log it.
+3. **Skip ahead:** a frame where an XCOM soldier becomes dead, bleeding
+   out or unconscious is a key frame, so a jump stops before it.
+   **As built:** only in frames the replay hasn't built yet, as with turn
+   starts. Otherwise the oldest playing frame stuck at 55955 (0.9.8 run)
+   would have let one death stop every later skip.
+4. Version 0.9.9, verbose still on for the test.
+
+Not in 0.9.9: the host's hack on the partner's screen still opens and
+closes without showing the result (after 1.0), as do Ctrl+right-click and
+the lag growth.
+
+## 0.9.10: evac, watched hacks, the hacked MEC (approved by Kc, 2026-11-28)
+**Kc:** "Yes, build with those fixes, and try to look further into the MEC
+issue. The rest of those can be post-1.0." From the 0.9.9 laptop run
+(LOG.md, 2026-11-28).
+
+1. **Evac:** `X2TC_CoopReplayMgr.NextFramesHaveEvac` compares the
+   ability name without regard to case. The game prints it "EVAC", so the
+   0.9.7 check never matched, and the tutorial's ending movie played.
+2. **Watched hacks:** GuestHoldHack starts its search for the result at
+   the hack's own frame (`OriginalContext.AssociatedState.HistoryIndex`),
+   not at the current frame count. A finished hack and its result arrive
+   together, so the result was already in the history and was never
+   checked.
+3. **The hacked MEC on the alien turn:** look for the cause. Fix it in
+   this version only if the fix is small and clearly understood;
+   otherwise record it as a known issue.
+   **As built:** no code. The cause looks like the game's own (see LOG.md);
+   a single-player check is in the test.
+4. Version 0.9.10, verbose still on.
+
+**Also built:** GuestTurnUI checks for the held hack's result five times
+a second. Until now it ran only after a replay step, so a result already
+replayed when the screen opened waited for the next update (30 s in the
+0.9.9 run).
+
+After 1.0: rejoining mid-mission, rehosting from a mid-mission save (black
+screen), loot staying a turn longer, and showing the host's hack result on
+the partner's copy.
+
+
+## 0.9.11: evac banner, hacked units left in an enemy group (approved by Kc, 2026-11-29)
+**Kc:** "Also yeah, feel free to do 0.9.11. Evac is a good idea for a fix,
+should also handle stuff like regaining actions later or anything else the
+game deems a player able to do. I can hack a mec in co-op easily, I can
+just setup a skirmish against only MECs and bring a high skill
+specialist." From the 0.9.10 run (LOG.md, 2026-11-29).
+
+1. **Can act = the game's rule (part of the "Can-act check uses the game's
+   rule" switch):**
+   - `X2TC_CoopOwnership.UnitCanAct` stops returning false for 0 action
+     points before asking the game. With the switch on, it returns
+     `X2TacticalGameRuleset.UnitHasActionsAvailable` alone (SDK
+     L4186-4216). That is the rule the game uses to decide whether a
+     player's turn goes on (ActionsAvailable L4605-4690).
+   - So a unit counts as able to act whenever the game offers it any
+     input-triggered ability: EVAC with 0 actions, actions given back
+     later in the turn, and anything else the game allows.
+   - The banner, the host lock, the host's End Turn icon and the
+     partner's selection all use this check. With the switch off, the old
+     check (action points, then the unit cache) stays.
+2. **Hacked or mind-controlled units left in their old group (new switch
+   "Mind control: the unit leaves its old group"):**
+   - New class `X2TC_CoopMindControlGroup` (one purpose). The host calls
+     it once a second from `Poll` while the partner follows and nothing
+     is building or animating.
+   - It looks for a unit under an `X2Effect_MindControl` effect that is
+     still a member of an AI group of another team. In the 0.9.9 run that
+     was the hacked MEC still in its ADVENT group (LOG.md 2026-11-29).
+   - In one change state it does what the game meant to do: it removes
+     the unit from that group and adds it to the group's displaced list
+     (XComGameState_AIPlayerData.uc L306-335, L374-392). When the control
+     ends, the game can then put it back (L351-363).
+   - If it is that other team's turn (the case Kc saw), it also clears
+     the unit's action points, so the turn moves on as it does in single
+     player.
+   - It runs only on the host and only when the problem is there. Both
+     directions are covered: a hacked enemy in an enemy group, and a
+     soldier controlled by an enemy still in XCOM's group.
+3. Version 0.9.11, verbose still on for the test.
+
+**Test (Kc):** a skirmish against MECs only, a high-rank Specialist on each
+PC. Haywire Control a MEC from each PC, end the turn. The alien turn
+shouldn't wait on the MEC, and the MEC should act on the next XCOM turn.
+An evac with a 0-action unit shouldn't show FRIENDLY ACTION on its
+owner's PC.
+
+**As built:** as planned, with two guards:
+- The unit is moved out of the old group only if it is also in a group
+  of its own (new) team. Otherwise moving it out would leave it in no
+  group, so only its points are cleared on the other team's turn.
+- Points are never cleared while no turn is known (team none).
+
+The host only submits while the ruleset waits for a decision and nothing
+is building or animating.
+
+## 0.9.12: a hacked unit joins its hacker's group (approved by Kc, 2026-11-29)
+**Kc:** "Yes, write it." From the 0.9.11 run (LOG.md, 2026-11-29): the
+alien-turn stall is gone, but a MEC the laptop hacks was in no XCOM group
+("it has no group of its own team, left there"), so it never got XCOM-turn
+action points.
+
+1. **X2TC_CoopMindControlGroup.FixOne:** when the stranded unit isn't in
+   a group of its own (new) team, find the group that holds the unit
+   controlling it. That's the source of its `X2Effect_MindControl`
+   effect, the hacking Specialist.
+   - In one change state: add the unit to that group, remove it from the
+     old group, and add it to the old group's displaced list. This is what
+     `UpdateForMindControlledUnit` does when its lookups work
+     (XComGameState_AIPlayerData.uc L306-335).
+   - On the other team's turn, its action points are still cleared.
+   - If no group holds the controller either, the log line lists every
+     group (ID, team, member count, whether it holds the controller), so
+     the next run shows why.
+2. Version 0.9.12, verbose still on.
+
+**Test (Kc):** the laptop Haywire-controls a MEC, then end the turn.
+- The PC log shows "joined the group of its controller".
+- The alien turn doesn't stop on the MEC.
+- On the next XCOM turn the PC can select and move the MEC. It's a
+  non-soldier, so it's the host's.

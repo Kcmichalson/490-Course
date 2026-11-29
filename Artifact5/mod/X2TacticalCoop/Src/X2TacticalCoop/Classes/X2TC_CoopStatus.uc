@@ -25,7 +25,7 @@ static function Show(string Text, optional bool bDone)
 {
 	local XComPlayerController PC;
 	local UIScreen Screen;
-	local UIText StatusText;
+	local UIText StatusText, OldText;
 
 	`log("Coop status:" @ Text, , 'X2TC');
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
@@ -37,6 +37,14 @@ static function Show(string Text, optional bool bDone)
 	if (Screen == none)
 	{
 		return;
+	}
+	// 0.9.8: a line left on another screen goes (only one status at a time).
+	foreach PC.AllActors(class'UIText', OldText)
+	{
+		if (OldText.MCName == 'X2TC_CoopStatusText' && OldText.Screen != Screen)
+		{
+			OldText.Remove();
+		}
 	}
 	StatusText = UIText(Screen.GetChild('X2TC_CoopStatusText', false));
 	if (StatusText == none)

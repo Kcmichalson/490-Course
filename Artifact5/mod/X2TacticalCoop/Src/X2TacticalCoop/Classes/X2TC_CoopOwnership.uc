@@ -161,16 +161,26 @@ static function bool IsHostOnlyUnit(XComGameState_Unit UnitState)
 // Action points alone count a soldier bound by a Viper as able to act.
 // no banner while both my soldiers were bound -- Kc
 // Falls back to action points.
+// "In XCOM 2 you can still EVAC troops even if they have zero actions left" -- Kc
+// 0.9.11: with the switch on, the game's rule alone decides, with no action-point check
+// first: a unit in the evac zone with 0 actions, actions given back later in the turn,
+// or anything else the game still offers counts as able to act, as it does for the
+// game's own turn (ActionsAvailable, SDK L4605-4690).
 static function bool UnitCanAct(XComGameState_Unit UnitState)
 {
 	local GameRulesCache_Unit UnitCache;
 	local X2TacticalGameRuleset Rules;
 
-	if (UnitState == none || UnitState.IsIncapacitated() || UnitState.NumAllActionPoints() <= 0)
+	if (UnitState == none || UnitState.IsIncapacitated())
 	{
 		return false;
 	}
 	Rules = `TACTICALRULES;
+	if (UnitState.NumAllActionPoints() <= 0
+		&& (Rules == none || !class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_CAN_ACT)))
+	{
+		return false;
+	}
 	// A bound soldier was still selectable on the guest: the unit
 	// cache's bAnyActionsAvailable also counts abilities the player can't trigger (e.g. a
 	// 0-cost placeholder), so a bound soldier with its action points "could act". Use the

@@ -96,6 +96,13 @@ taunt's "ChosenEngaged" line.
   narratives; it's the dynamic (transient-list) ones that are missing,
   which fits cause 2.
 
+## Result (0.9.3 run, 2026-11-27; build 8270065)
+Both fixes from 0.8.9 work. Kc: the Chosen's cutscene plays, and the taunts
+play on the partner. Logs: the partner streamed 2 Chosen cinematic maps.
+The host named 43 lines and the partner put back 46, with no failures
+(m4-093-pc-2.log, m4-093-friend-2.log). Option 3 (rebuilding lines on the
+partner) isn't needed.
+
 ## Suggested order
 1. Read the partner's 0.8.5 log for the retaliation mission. Look for:
    - "Adding matinee map" lines, which come from the game's own

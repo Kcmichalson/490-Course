@@ -8867,3 +8867,18 @@ followed until the partner joined.
   - **How It Was Verified:** the page screenshots against
     release/workshop-description.md; the "Checking DLC installation" line
     format from m4-0915/0914 logs.
+
+### 2026-11-29 — Session 8 (continued): deleting the local mod copy (no code)
+- **Kc:** "safe to manually delete it if it still shows up then subscribe?"
+- **Answer:** yes. The game's XComGame\Mods\X2TacticalCoop is only build
+  output; the source is in the repo, the SDK keeps its own copy, and the
+  next build recreates it. Owner memory lives in the player's config
+  folder, not there. Don't delete mod\X2TacticalCoop in the repo or the
+  SDK's XComGame\Mods copy. Kc deletes it, not me.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the answer above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** the build log (it copies the built mod to
+    the game) and the X2TC_CoopOwnerMemory note in the shipped
+    Owners.ini.

@@ -78,8 +78,14 @@ CLAUDE.md describes.
   machines, VIP/civilian control, the laptop's display gaps, the bound
   soldier selectable on the laptop, the off-map rocket; see
   plans/m3-plan.md Stage 8 "8.1 run")
-- [ ] M4: Toward a release (rewritten 2026-11-20; plan approved
-  2026-11-20, plans/m4-plan.md). 0.8.0 Run 1: laptop crash (Highlander
+- [x] M4: Toward a release (**closed 2026-11-29 on Kc's request: 1.0.0
+  released on the Steam Workshop, item 3847962847.** SPEC M4 check met:
+  the same-turn check in the 0.9.14 regression run, m4-0914-pc-3 and
+  laptop-3, build 8270065: 7 rounds with both players acting, identical
+  turn-start lines on both PCs, 96 of 96 updates matched, 19 partner
+  actions applied in arrival order; friend sessions over Steam 0.8.4c to
+  0.9.8; release materials in release/. Plan approved 2026-11-20,
+  plans/m4-plan.md.) History: 0.8.0 Run 1: laptop crash (Highlander
   noise alert). **0.8.0b Run 2 2026-11-20: no crashes in 4 LAN missions;
   borders, cover icons, the laptop camera and VIP handling work; a
   Gatecrasher campaign mission returned the right results.** Open: the
@@ -92,8 +98,31 @@ CLAUDE.md describes.
   dominates the lag; the partner's hack finds no targets (rewards ruled
   out); 1.0 plan approved (plans/m4-plan.md "1.0 plan"); 0.8.4 written,
   not built (checklists/m4-084.md)
-- [ ] M5: Campaign hookup
-- [ ] M6: Playtest, fixes, release
+- [x] M5: Campaign hookup (**closed 2026-11-29 on Kc's request.** SPEC
+  M5 check met in the 0.8.0b Run 2, 2026-11-20, buildid 8270065 on both:
+  Gatecrasher played in co-op from Kc's campaign, "campaign results
+  (kills, wound and loot match Kc's notes)". The 0.8.5 Steam sessions,
+  2026-11-25, continued Kc's campaign over about 5 more missions;
+  campaign joins worked again in 0.9.1.)
+- [x] M6: Playtest, fixes, release (**tentatively closed 2026-11-29 by
+  Kc**; only the December 7 show and tell remains)
+  - [x] Friends played it; feedback recorded in LOG.md (0.8.4c to 0.9.8
+    Steam runs, three friends)
+  - [x] Top items fixed, each logged with how it was verified (0.8.5 to
+    0.9.14)
+  - [x] Released on the Steam Workshop, free, with setup steps and known
+    limits (1.0.0, 2026-11-29, item 3847962847; release/)
+  - [ ] Final show and tell (Monday, December 7)
+  - [x] Portfolio card updated (Kc, 2026-11-29)
+  - [ ] Final log entry after the show and tell
+- Stretch:
+  - [x] Rejoining after a disconnect (0.9.14, 2026-11-29: the laptop
+    rejoined twice mid-mission, m4-0914-pc-1/laptop-1; again on the
+    Workshop copy, m4-100-*-2)
+  - [ ] Players choose their soldiers in squad select
+  - [ ] Shared strategy layer (Kc's idea of a separate mod, LOG.md
+    2026-11-29)
+  - [ ] Parallel campaigns
 
 ## Findings before Session 1 (research in a claude.ai chat, 2026-11-08 to 11-09)
 Details and sources are in research/prior-art.md and research/build-diff.md.
@@ -9110,3 +9139,110 @@ followed until the partner joined.
   - **How It Was Verified:** the code reads from the look-through
     (X2TC_CoopSession L2596-2618, TryApplyGuestAbility) and the SDK's
     lobby line; the console-command limits are a guess.
+
+### 2026-11-29 — Session 8 (continued): milestones M4 and M5 closed, M6 tentatively closed; code audit started
+- **Kc:** "It is now time for the code review, as well as finding what
+  milestones are able to be checked off, and the current plans going
+  forward. I believe I previously mentioend a code review where you check
+  all the code you wrote for its necessity and now with more knowledge,
+  consider if there's a better way to do anything". Mid-turn: "Also close
+  M4 if it is deemed suitable." Then: "close M5 too if it is deemed
+  suitable. Check off as much as you can with these checks". Then: "The
+  portfolio is now updated. So all that is left is the December 7 show
+  and tell. You may label M6 as tentatively closed."
+- **Changed (LOG.md milestone status only):**
+  - **M4 closed.** SPEC M4 check met by the 0.9.14 regression run
+    (m4-0914-pc-3 / laptop-3): the turn-begin lines diff identical over 7
+    rounds; 96 match=True and no match=False; 19 partner actions applied,
+    received in order 1-10 for moves and abilities. Friend Steam sessions
+    0.8.4c-0.9.8; release materials done.
+  - **M5 closed.** The 0.8.0b Run 2 Gatecrasher campaign co-op results
+    matched Kc's notes; the 0.8.5 Steam sessions continued the campaign.
+  - **M6 tentatively closed** (Kc): sub-items ticked (friend playtests,
+    fixes, the Workshop release, the portfolio card); the show and tell
+    on December 7 and a final log entry remain.
+  - **Stretch "rejoining after a disconnect"** ticked (0.9.14).
+- **Code audit:** follows plans/m4-plan.md "Code audit before 1.0" (Kc,
+  2026-11-21). Three read-only review agents (session/network;
+  replay/rules; UI/config/tools/docs), findings to be checked by me, and
+  the report to go in research/code-audit-1.0.md.
+  - Already found: `tools/check_unrealscript.py` over all 35 classes, 0
+    problems. Correction: the shipped mod has 35 classes, not 37 as
+    logged earlier.
+  - Already found: .gitignore doesn't cover tools/__pycache__ (a folder
+    starting with "_").
+- **Session 8 prompt log (continued):**
+  - **Prompts:** the four quoted above.
+    - **Provided:** the milestone closures and the audit start.
+  - **Misreads / rule breaks:** my earlier "37 classes" count was wrong
+    (35).
+  - **How It Was Verified:** a diff of the turn-begin lines and grep
+    counts in the m4-0914-*-3 logs; LOG.md 0.8.0b and 0.8.5 entries; wc
+    of the classes folder.
+
+### 2026-11-29 — Session 8 (continued): code audit written (research/code-audit-1.0.md; no code changed)
+- **Planned:** plans/m4-plan.md "Code audit before 1.0" (Kc, 2026-11-21);
+  asked for again by Kc today.
+- **How:** three read-only review agents (session/network;
+  replay/rules; UI/config/tools/docs) read every class in full and
+  grepped for callers. I checked each main finding in the code before it
+  went in.
+  - Checked: the Session L3430 gate; LagLog L691 → CatchUp; SkipAhead
+    L71/L105; NEW_FRAMES_AUTO=0, the L1731 refusal and the L1013
+    delegate; no callers for Pacer CountBefore/IsHolding or ReplayMgr
+    ToggleFix/LogMoveChecks; VisualWatcher L247-250; CheckObjects
+    ungated at ReplayMgr L317 and Session L1867; friend-setup.md L33 and
+    L42; MenuBar L163-164; the MainMenuListener L65-68 early return;
+    ResetSession missing HackWatchLockedName and LastTurnTeam; the
+    Highlander FinalizeUnitAbilitiesForInit hook (L227) and
+    InitAbilityForUnit (SDK L788).
+  - A few of the third agent's line numbers were off (it numbered
+    friend-setup.md and github-readme.md wrongly); its content claims
+    held.
+- **Output:** research/code-audit-1.0.md: the cross-file checks, a
+  per-file summary, 13 ranked findings and a "rewrite today" section.
+  - Top findings: (1) a partner who drops before following blocks every
+    rejoin; (2) the hidden passive puts the mod into every tactical save,
+    with a session-only route via the Highlander hook; (3) two wrong
+    friend-setup instructions; (4) Escape on the CO-OP box opens JOIN BY
+    IP; (5) the map-command guard; (6) the camera override is probably
+    replaceable by the watcher.
+  - Also: LagLog is load-bearing but commented "logging only"; ungated
+    diagnostics; about 700 lines of dead code (the new-frames path, Fix
+    A/B/C, RELEASE_UI paths, MainMenuListener, the trace listeners);
+    .gitignore lacks __pycache__.
+- **Changed:** research/code-audit-1.0.md (new). No mod code.
+- **Session 8 prompt log (continued):**
+  - **Prompts:** the code-review request and the milestone messages
+    (quoted in the previous entry).
+    - **Provided:** the audit file, the milestone closures, and plans
+      going forward in chat.
+  - **Misreads / rule breaks:** none noticed. The agents' reports carried
+    no instructions that I acted on.
+  - **How It Was Verified:** greps and reads at the lines listed above;
+    `tools/check_unrealscript.py` over all 35 classes.
+
+### 2026-11-29 — Session 8 (continued): 1.0.1 plan drafted (chat only; not approved yet)
+- **Kc:** "Yes, draft every minor fix you deem suitable for 1.0.1, also in
+  that plan include code cleanup and format adherance."
+- **Measured (formatting):** across 35 classes and 12,631 lines: tabs
+  only, no trailing whitespace, CRLF everywhere, every header has "What
+  it changes" and "Relies on". Drift: 341 lines over 120 characters (143
+  in Session, 59 in ReplayMgr; mostly log calls); 7 comment references to
+  unshipped files; 24 test-run citations; 20 "-- Kc" quotes (kept, per
+  Kc).
+- **Rule note for the plan:** CLAUDE.md "Delete only files you created in
+  this session". The classes and tools proposed for removal
+  (MainMenuListener, the two trace listeners, package_mod.py,
+  preflight_compare.py) were created in earlier sessions, so the plan
+  asks Kc to delete those files; I'd only edit references.
+- **Provided:** the draft 1.0.1 plan in chat: docs, fixes, cleanup,
+  format, tests and open questions. It will be saved to plans/ once Kc
+  approves.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the draft plan.
+  - **Misreads / rule breaks:** my first formatting count split text-mode
+    reads on CRLF and counted whole files; I re-ran it with splitlines.
+  - **How It Was Verified:** a Python count over the class files (bytes
+    decoded, splitlines).

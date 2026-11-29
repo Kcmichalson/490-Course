@@ -16,9 +16,9 @@ Updated 2026-11-29 for the 1.0.0 build.
 - [x] Test runs passed through 0.9.14 (LOG.md, build 8270065).
 - [x] Fix D removed (0.8.x).
 - [x] The M2 MULTIPLAYER button doesn't ship (`SHOW_TEST_BUTTONS = false`).
-- [ ] Full code audit (plans/m4-plan.md, "Code audit before 1.0"). Not
-      done; only the 2026-11-28 review of 0.8.7-0.9.7. Deferred by Kc's
-      release call.
+- [x] Full code audit (plans/m4-plan.md, "Code audit before 1.0"). Run
+      after the 1.0.0 release (Kc's release call), read-only:
+      research/code-audit-1.0.md (2026-11-29).
 - [x] **Save without the mod** (2026-11-29): a tactical save loads after
       the missing-mod warning; some units misbehaved for the rest of that
       mission. Result: "add or remove it between missions". The Avenger
@@ -35,7 +35,8 @@ Updated 2026-11-29 for the 1.0.0 build.
       BBCode, with the media order).
 - [x] Workshop link filled in `friend-setup.md` and `github-readme.md`:
       https://steamcommunity.com/sharedfiles/filedetails/?id=3847962847
-- [ ] Make the Workshop bug-report discussion (Kc).
+- [x] Make the Workshop bug-report discussion (Kc). "Bug reports &
+      feedback" is listed on the live page (LOG.md, 2026-11-29).
 - [x] Free, unofficial, not endorsed: the line is on the page. No
       donation or payment links anywhere.
 - [x] Compatibility section names the class override.
@@ -44,11 +45,13 @@ Updated 2026-11-29 for the 1.0.0 build.
 - [ ] Update the GitHub README from `release/github-readme.md` (Kc).
 
 ## Publish (Kc)
-- [ ] Upload with the Alternative Mod Uploader (steps in LOG.md and the
-      chat); the Highlander listed as a required item.
-- [ ] Put the Workshop item's ID into `SteamPublishID` in the x2proj, so
-      later builds keep it.
+- [x] Upload with the Alternative Mod Uploader (steps in LOG.md and the
+      chat); the Highlander listed as a required item. Succeeded
+      2026-11-29 (LOG.md, "upload succeeded").
+- [x] Put the Workshop item's ID into `SteamPublishID` in the x2proj, so
+      later builds keep it (3847962847).
 - [x] Subscribed with the local copy removed; the Workshop copy loaded on
       both PCs (2026-11-29, m4-100-*-2 logs). A Steam-invite join on
       1.0.0 is still untested (no second account).
-- [ ] Record the Workshop link and build ID in LOG.md.
+- [x] Record the Workshop link and build ID in LOG.md (item 3847962847,
+      build 8270065; Milestone status, M4 and M6).

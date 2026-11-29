@@ -457,6 +457,58 @@
     .log-note a {
       color: var(--card-orange);
     }
+
+    /* Inspect modal: reflection text, either one paragraph or a bullet list */
+    .inspect-reflection {
+      white-space: pre-line;
+      margin-bottom: 14px;
+    }
+
+    .inspect-reflection ul {
+      white-space: normal;
+      padding-left: 20px;
+      margin: 0;
+    }
+
+    .inspect-reflection li {
+      margin-bottom: 8px;
+    }
+
+    .inspect-reflection li::marker {
+      color: var(--card-orange);
+    }
+
+    /* Inspect modal: wider box for artifacts with a long reflection */
+    .modal-content.modal-wide {
+      max-width: 860px;
+    }
+
+    /* Inspect modal: optional artifact icon, top right of the body, links out */
+    .inspect-icon {
+      float: right;
+      margin: 0 0 12px 20px;
+      line-height: 0;
+    }
+
+    .inspect-icon img {
+      width: 180px;
+      height: 180px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .inspect-icon:hover img {
+      transform: scale(1.04);
+      border-color: var(--card-orange);
+    }
+
+    @media (max-width: 520px) {
+      .inspect-icon img {
+        width: 72px;
+        height: 72px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -545,7 +597,7 @@
           <div class="card-title">Fireteam: Networked Co-Op</div>
           <div class="card-subtitle">Artifact 5: The Moonshot</div>
           <div class="card-desc">
-            A co-op mod for XCOM 2: War of the Chosen, released on the Steam Workshop, where two players on their own PCs command one squad in the same mission.
+            A co-op mod for XCOM 2: War of the Chosen where two players on their own PCs command one squad in the same mission. All seven milestones (M0 to M6) are done: M4 to M6 closed together with the 1.0.0 release on the Steam Workshop on November 29, M6 tentatively.
           </div>
           <button class="card-btn inspect-trigger" data-artifact="5">Inspect</button>
         </div>
@@ -613,13 +665,17 @@
         <button class="modal-close" data-close="modalInspect">&times;</button>
       </div>
       <div class="modal-body">
+        <a id="inspectIcon" class="inspect-icon" href="#" target="_blank" rel="noopener" style="display: none;">
+          <img id="inspectIconImg" src="" alt="">
+        </a>
         <p id="inspectDesc"></p>
         <h3 style="font-size: 13px; text-transform: uppercase; letter-spacing: 1px; margin-top: 18px; margin-bottom: 6px; color: var(--card-orange);">Reflection & Takeaways</h3>
-        <p id="inspectReflection" style="white-space: pre-line;"></p>
+        <div id="inspectReflection" class="inspect-reflection"></div>
         <div style="margin-top: 24px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08);">
           <a id="inspectVideoLink" href="#" target="_blank" rel="noopener" class="nav-btn" style="display: none; text-decoration: none; margin-right: 8px;">Watch Demo &rarr;</a>
           <a id="inspectAppLink"href="#" target="_blank" rel="noopener" class="nav-btn" style="display: none; text-decoration: none; margin-right: 8px;">Open App &rarr;</a>
           <a id="inspectLink" href="#" target="_blank" rel="noopener" class="nav-btn" style="display: inline-block; text-decoration: none;">Open Repository &rarr;</a>
+          <a id="inspectModLink" href="#" target="_blank" rel="noopener" class="nav-btn" style="display: none; text-decoration: none; margin-left: 8px;">Open Mod Repository &rarr;</a>
         </div>
       </div>
     </div>
@@ -738,10 +794,15 @@
     
 
     // Centralized artifact details and reflections.
-    // Fields: title, desc, reflection, link (repository; '#' hides it),
+    // Fields: title, desc, reflection (a string, or an array shown as bullets),
+    // link (repository; '#' hides it) with optional linkLabel (replaces the
+    // "Open Repository" text), optional modLink (a second repository; adds an
+    // "Open Mod Repository" button to its right),
     // optional appLink (live app; adds an "Open App" button) with optional
     // appLabel (replaces the "Open App" text, e.g. for a Workshop page),
-    // and optional videoLink (demo video; adds a "Watch Demo" button).
+    // optional videoLink (demo video; adds a "Watch Demo" button),
+    // optional icon + iconLink + iconAlt (image at the top right that links out),
+    // and optional wide (true widens the modal for a long reflection).
     const ARTIFACT_DATA = {
       1: {
         title: "Artifact 1: Portfolio",
@@ -773,10 +834,27 @@
       5: {
         title: "Artifact 5: The Moonshot",
         desc: "Fireteam: Networked Co-Op adds two-player co-op to XCOM 2: War of the Chosen tactical missions, whose multiplayer Firaxis switched off in 2022. Each player runs the game on their own PC: the host runs the mission, the partner’s game follows it live, and the partner’s orders are sent to the host and applied there, with no screen streaming.",
-        reflection: "Firaxis switched off XCOM 2’s multiplayer in 2022, but the code still ships with the game. I found the route into the multiplayer menu is blocked, but a different way of loading it (ClientTravel) works on the current build without the beta branch, and I played a full 1v1 with a friend that way. From there I built a direct connection and Steam invites, gave each player their own soldiers, and played a full mission with a friend over Steam. Getting to a release took over 20 test builds on my PC and a laptop running Steam offline: campaign missions whose results stay in the host’s campaign, the Chosen’s cutscenes on both screens, hacks, leaving and rejoining mid-mission, and skipping ahead when the partner falls behind on long enemy turns. On November 29 I released 1.0.0 on the Steam Workshop, tested the Workshop copy on both PCs, and checked the shipped code for personal information and security risks before making it public. I coordinated with the author of the community’s PvP multiplayer mod, who left campaign co-op to me, and shared progress on the XCOM 2 Modding Discord. I built it with Claude Code in the desktop app, using the official SDK, X2ModBuildCommon and the Community Highlander. Next is a patch with the small fixes that review turned up, and for the future I’m considering expanding co-op to the strategy layer, possibly as a separate mod that works alongside Fireteam.",
+        reflection: [
+          "Firaxis switched off XCOM 2’s multiplayer in 2022, but the code still ships with the game. I found the game’s multiplayer access had been removed at the UI level, but a different way of loading it (ClientTravel) works on the current build without any backpatching, and I played a full 1v1 with a friend that way.",
+          "From there I built a direct connection and Steam invites, gave each player their own soldiers, and played a full mission with a friend over Steam.",
+          "Up to 0.6.0, I worked in small, incremental steps and closed each milestone as I went. After that, worried that another mod working on a similar goal might release first, I stopped following standard coding practices and sped up, doing a lot in every build and not checking off milestones.",
+          "Getting to a release took over 20 test builds on my PC and a laptop running Steam offline.",
+          "I declared 1.0.0 the release milestone on November 29 once no open bug blocked it and the final tests passed with a regression run on 0.9.14.",
+          "After uploading it to the Steam Workshop, I tested the Workshop copy on both PCs and checked the shipped code for personal information and security risks before making it public.",
+          "Everything I did to get M4 working also met the requirements for M5 (campaign hookup) and M6 (playtesting and release), so in the rush to publish I closed three milestones in about a week, M6 tentatively.",
+          "I coordinated with the author of the community’s PvP multiplayer mod, who left campaign co-op to me, and shared progress on the XCOM 2 Modding Discord.",
+          "I built it with Claude Code in the desktop app, using the official SDK, X2ModBuildCommon and the Community Highlander.",
+          "Next up is a patch with the small fixes a final review turned up, and for the future I’m considering expanding co-op to the strategy layer, possibly as a separate mod that works alongside Fireteam."
+        ],
         link: "https://github.com/Kcmichalson/490-Course/tree/main/Artifact5",
+        linkLabel: "Open Project Repository",
+        modLink: "https://github.com/Kcmichalson/X2TacticalCoop",
         appLink: "https://steamcommunity.com/sharedfiles/filedetails/?id=3847962847",
-        appLabel: "Open Workshop Page"
+        appLabel: "Open Workshop Page",
+        icon: "assets/fireteam-icon.png",
+        iconLink: "https://steamcommunity.com/sharedfiles/filedetails/?id=3847962847",
+        iconAlt: "Fireteam: Networked Co-Op mod icon (opens the Steam Workshop page)",
+        wide: true
       }
     };
 
@@ -802,11 +880,29 @@
                     if (artifactRecord) {
                         document.getElementById('inspectTitle').textContent = artifactRecord.title;
                         document.getElementById('inspectDesc').textContent = artifactRecord.desc;
-                        document.getElementById('inspectReflection').textContent = artifactRecord.reflection;
+                        // A reflection is a paragraph string, or an array of strings shown as bullets.
+                        const reflectionElement = document.getElementById('inspectReflection');
+                        reflectionElement.replaceChildren();
+                        if (Array.isArray(artifactRecord.reflection)) {
+                            const listElement = document.createElement('ul');
+                            artifactRecord.reflection.forEach(theItem => {
+                                const itemElement = document.createElement('li');
+                                itemElement.textContent = theItem;
+                                listElement.appendChild(itemElement);
+                            });
+                            reflectionElement.appendChild(listElement);
+                        } else {
+                            reflectionElement.textContent = artifactRecord.reflection;
+                        }
 
                         const linkElement = document.getElementById('inspectLink');
                         linkElement.href = artifactRecord.link;
+                        linkElement.textContent = (artifactRecord.linkLabel || 'Open Repository') + ' →';
                         linkElement.style.display = artifactRecord.link === '#' ? 'none' : 'inline-block';
+
+                        const modLinkElement = document.getElementById('inspectModLink');
+                        modLinkElement.href = artifactRecord.modLink || '#';
+                        modLinkElement.style.display = artifactRecord.modLink ? 'inline-block' : 'none';
 
                         const appLinkElement = document.getElementById('inspectAppLink');
                         appLinkElement.href = artifactRecord.appLink || '#';
@@ -816,6 +912,16 @@
                         const videoLinkElement = document.getElementById('inspectVideoLink');
                         videoLinkElement.href = artifactRecord.videoLink || '#';
                         videoLinkElement.style.display = artifactRecord.videoLink ? 'inline-block' : 'none';
+
+                        const iconElement = document.getElementById('inspectIcon');
+                        const iconImageElement = document.getElementById('inspectIconImg');
+                        iconElement.href = artifactRecord.iconLink || '#';
+                        iconImageElement.src = artifactRecord.icon || '';
+                        iconImageElement.alt = artifactRecord.iconAlt || '';
+                        iconElement.style.display = artifactRecord.icon ? 'block' : 'none';
+
+                        modalElement.querySelector('.modal-content')
+                            .classList.toggle('modal-wide', Boolean(artifactRecord.wide));
 
                         modalElement.classList.add('open');
                     }

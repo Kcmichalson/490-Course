@@ -7061,6 +7061,28 @@ followed until the partner joined.
     GIF; cmp of the four final/ copies against their sources; a script
     check that every file (other than the transcripts, listed by clip) is
     named in the README; tool log checked.
+  - **Prompt:** "Also please extract and sample many screenshots I can use
+    tor the steam screenshot page. Ideally stuff that says 'friendly
+    action', them taking shots, crits, or other interesting things. Give
+    me like, 30-40 and put them in a folder"
+    - **Provided:** local/videos/screenshots/ (gitignored): 39 untouched
+      1920x1080 PNG frames (18 FRIENDLY ACTION shots of the friend acting,
+      including a CRITICAL! and the Hunter kill; 10 from the friend's
+      screen; cinematics, the Hunter's arrival, DEFEATED and FLAWLESS
+      cards) plus screenshots/README.md with each file's source clip, time,
+      build and content. Added a screenshots section to local/videos/README.md.
+  - **Prompt (sent mid-task):** "You can put the screenshots somewhere in
+    the video folder"
+    - **Provided:** used local/videos/screenshots/.
+  - **Misreads / rule breaks:** none known. One file was first named
+    "chosen-dropship"; on checking the frame it's a reinforcement
+    dropship, so I renamed it (a file I made this session).
+  - **How It Was Verified:** every candidate checked on contact sheets,
+    exact frames picked from 4-per-second strips; a sheet of all 39 final
+    files checked; a full-size crop of 01 shows the CRITICAL! flyover;
+    PIL confirmed each file is 1920x1080; the excluded stretches (Claude
+    Code window, RESISTANCE ACTIVITY, Discord notices, test-row squad
+    screen) were left out of the candidates; tool log checked.
 
 ### 2026-11-28 — Session 8 (continued): 0.9.8 run (Blacksite + skirmish); stuck move found
 - **Test:** 0.9.8 on both PCs (version lines in both logs), build 8270065
@@ -7862,3 +7884,986 @@ followed until the partner joined.
   - **Misreads / rule breaks:** none noticed.
   - **How It Was Verified:** greps of both m4-0913 logs for the version,
     path and applied lines at the times cited.
+
+### 2026-11-29 — Session 8 (continued): outstanding issues list (no code)
+- **Asked:** what's still open, when each was first found, the leads,
+  severity, and what must be fixed before release.
+- **Sources:** LOG.md entries 11-21 to 11-29, release/known-issues.md
+  (stale, describes 0.9.0), release/release-checklist.md,
+  research/m4-review-2026-11-28.md (its open bugs were fixed in 0.9.8),
+  and the code (bHistorySent at X2TC_CoopSession L227/L2548/L2561/L4651;
+  VERBOSE_DEFAULT = true; SHOW_TEST_BUTTONS = false).
+- **Answer given (summary):**
+  - No open bug blocks release. The worst open item is rejoining after
+    the partner drops mid-mission. A small fix is known: clear
+    `bHistorySent` when the partner leaves. Workaround: the host reloads
+    a save, then the partner rejoins (worked in 0.9.11).
+  - Must-dos before upload: the save-without-the-mod test; verbose off
+    and version 1.0.0, then build and play one mission; refresh
+    known-issues.md, friend-setup.md and the Workshop text (placeholders,
+    credits); update the GitHub README (says v0.8.5); upload with the
+    Highlander as a required item.
+  - The full code audit on the checklist hasn't been done; only the
+    11-28 review of 0.8.7-0.9.7 was.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "Okay so.. What else is outstanding, when was it first
+    found, what leads do we have on it, and what severity would you rate
+    it? What else is deemed a must fix before release?"
+    - **Provided:** the list and must-dos above, in chat.
+  - **Misreads / rule breaks:** none noticed. Severities are my ratings.
+    Statuses marked "not reported since" aren't proof of a fix.
+  - **How It Was Verified:** greps and reads of the files above; the
+    first-found dates come from the LOG entry headers.
+
+### 2026-11-29 — Session 8 (continued): 0.9.14 rejoin fix written (not built or tested)
+- **Planned:** plans/m4-plan.md "0.9.14: rejoin after the partner drops"
+  (approved by Kc).
+- **Changed:**
+  - **X2TC_CoopSession.OnConnectionClosed (host, partner gone):** clears
+    `bHistorySent`, `bGuestReady`, `bVersionMismatch` and
+    `bContentMismatch`, and logs "the partner can rejoin; a rejoin will
+    get the whole mission again". Owners, remembered assignments and the
+    Steam session are kept.
+  - Version 0.9.14.
+- **Narrative question (Kc):** the README line "Some narrative events
+  currently only play on the host's machine" is out of date.
+  - The 0.8.5 run (2026-11-25) logged: "the cutscenes and voice lines
+    play only on the host. Kc: the Chosen's taunts are very important."
+  - 0.8.9 added X2TC_CoopNarrativeSync (cinematic maps streamed on the
+    partner, taunt lines named by the host).
+  - The 0.9.3 run (2026-11-27) confirmed: "the cutscene plays, and the
+    taunts play on the partner". Kc sees cutscenes and the Chosen on both
+    now.
+  - Other narrative (radio lines mid-mission) wasn't tested on its own.
+- **Checks:** `tools/check_unrealscript.py` over both changed classes: 0
+  problems. Line endings: all CRLF. Not built or tested.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "Fix rejoin before release and give a quick test. What
+    exactly did I say about narative events only playing on PC? I get
+    cutscenes and chosen on both so might have been resolved."
+    - **Provided:** the plan saved, 0.9.14 written, a quick test, and the
+      narrative history above.
+  - **Misreads / rule breaks:** in my last list I credited the narrative
+    line to the README without checking LOG.md, which shows it fixed in
+    0.8.9/0.9.3.
+  - **How It Was Verified:** the syntax check, a line-ending count, and
+    LOG.md L6002-6005, L6420-6425 and the 0.9.3 run entry.
+
+### 2026-11-29 — Session 8 (continued): 0.9.14 run read (no code)
+- **Test:** 0.9.14 on both PCs (version lines, ping 0.9.14/0.9.14), build
+  8270065. PC host, laptop partner. Mission Plot_TUN_Subway_Guerilla_02.
+  Logs: local/m4-logs/m4-0914-pc-1.log and m4-0914-laptop-1.log. It
+  compiled (Kc built it).
+- **Kc's report:** "Rejoin worked twice after some turns".
+- **Found (test-backed):** the rejoin fix works.
+  - First join: history of 174 frames (pc 100.09 s), following at
+    106.01 s, units 24 and 27 given to P2.
+  - Leave 1 (laptop LEAVE 103.90 s; pc 147.35 s): "the partner can
+    rejoin". Rejoin: history of 188 frames sent (pc 161.87 s), following
+    at 167.70 s.
+  - Leave 2 (laptop 208.88 s; pc 252.32 s). Rejoin after more turns:
+    history of 770 frames sent (pc 269.61 s), following at 277.41 s.
+  - No "history already sent" lines. Kc saw the soldiers return.
+  - Minor: after its own LEAVE, the laptop also logs "WARNING: the host
+    disconnected during the mission" (laptop 103.90, 208.88 s). That's
+    the log line for its own disconnect; Kc reported no problem.
+- **Changed:** nothing.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "Rejoin worked twice after some turns, sending logs."
+    - **Provided:** the log check above and a commit message.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** greps of both m4-0914 logs for the
+    connection, history, following and owner lines at the times cited.
+
+### 2026-11-29 — Session 8 (continued): final pre-1.0 tests listed (no code)
+- **Provided:** a three-part checklist in chat:
+  - A: the save-without-the-mod test (release-checklist.md, single PC);
+  - B: one co-op regression run on 0.9.14, a campaign mission if
+    possible, over Steam if a second Steam account or a friend is
+    available (the last Steam run was 0.9.8);
+  - C: after the 1.0 swap, a build, CO-OP (v1.0.0) on the main menu, and
+    one short mission.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "give me the final tests before the 1.0 swap"
+    - **Provided:** the checklist above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** not applicable (a test plan); the steps come
+    from release/release-checklist.md and the fixes in 0.9.9-0.9.14.
+
+### 2026-11-29 — Session 8 (continued): save without the mod, test result (no code)
+- **Test:** a tactical save made with 0.9.14 enabled (Skirmish,
+  Plot_TUN_Subway_Guerilla_02), loaded with X2TacticalCoop disabled.
+  Build 8270065. Log: the game's Launch.log (02:51:40-03:02, no X2TC
+  lines, so the mod wasn't loaded). Read in place. The Avenger-save steps
+  weren't done (no campaign save at hand).
+- **Kc's report:**
+  - "cannot load save game, missing DLC or mods "X2TacticalCoop"";
+    Kc clicked load anyway, and the mission went as normal.
+  - A Skirmisher couldn't act again after using an ability to conceal
+    after moving, even after being revealed.
+  - The Spectre's Shadowbind copy of the Ranger kept meleeing at nothing,
+    with no visible damage.
+- **Found:**
+  - **Test-backed:** the save loads after the game's missing-mod warning,
+    and the mission can be finished.
+  - **The AI-group redscreen happens without the mod too:** "ModifyStateObject
+    ... ObjectID of '0' for class 'XComGameState_AIGroup'" from
+    UpdateForMindControlRemoval at 167.96 and 624.63 s, with the mod not
+    loaded. So that failure is in the base game. **Guess:** the save may
+    carry an earlier co-op hack's group state.
+  - **Shadowbind:** at 624.63 s, "Attempt to ActivateAbility ... that has
+    Targets but with no Target Index specified" from the AI
+    (XGAIBehavior.BTExecuteAbility), and "SpectreMoveBegin_BuildVisualization:
+    Failed to find move actions". **Guess:** base-game Shadowbind AI
+    behaviour; nothing in the log names the mod.
+  - **Skirmisher:** nothing in the log explains it. Shipping builds don't
+    log script "Accessed None" warnings.
+    - **Guess:** the save's units carry the mod's X2TC_CoopRules passive
+      and its effect. With the mod gone, a loop over the unit's effects
+      may hit a missing effect class.
+    - Not confirmed. A single-player run with the mod enabled would tell.
+  - **Known-issues line:** "Don't add or remove the mod mid-mission. A
+    tactical save made with it loads after a missing-mod warning, and
+    some units may misbehave for the rest of that mission. Remove it
+    between missions (on the Avenger)." The Avenger save wasn't tested;
+    from source it doesn't hold the passive.
+  - **Verbose off (for the 1.0 swap):** every `Verbose()` check guards
+    only log lines, except ProbeHackNow. That one also skips the hack and
+    shot probes, which build unit caches (the probes say "diagnostics
+    only"). Part C of the final tests covers it.
+- **Changed:** nothing.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** [save-without-the-mod report above] "Log attached. B is
+    not really tenable with a campaign as I don't have an easy campaign
+    save for that and I'm unsure if those really need to be tested. Tell
+    me the most important ones to test"
+    - **Provided:** the findings above and a short co-op test list.
+      Campaign results were last checked in the 0.8.0b run (2026-11-20,
+      "Gatecrasher kills and loot look right").
+  - **Misreads / rule breaks:** m4-0915-pc-1.log in local/m4-logs is a
+    0.9.14 laptop log (Program Files path, 02:44), not this test. I read
+    the game's Launch.log in place instead.
+  - **How It Was Verified:** greps of the game's Launch.log (warnings,
+    redscreens, stacks at 167.96 and 624.63 s); a script listing every
+    `Verbose()` use in the mod's classes.
+
+### 2026-11-29 — Session 8 (continued): 0.9.14 regression run read (no code)
+- **Test:** 0.9.14 on both PCs, build 8270065. PC host (hosted
+  mid-mission at frame 283, Plot_CTY_Council_LgObj_Canal), laptop
+  partner over direct IP. Kc kept playing while the laptop joined,
+  including a Haywire on a MEC.
+  - Logs: local/m4-logs/m4-0914-pc-3.log (PC, "server created",
+    03:06:48) and m4-0914-laptop-3.log (laptop, 03:06:53).
+  - Kc first saved the laptop's log under both names, then replaced
+    pc-3 with the PC's log. m4-0914-pc-2.log is still a byte-for-byte
+    copy of m4-0914-laptop-1.log (cmp).
+- **Kc's report:** "Hacking with the laptop works well."
+- **Found (test-backed unless marked):**
+  - **Join while the host plays:** history of 283 frames (pc 112.46 s),
+    following at 119.71 s, 4 versions/mods matched.
+    - The laptop's first skip-ahead (laptop 126.08 s) jumped from frame
+      237 to 518, near the start of its join replay.
+    - **Guess:** a jump this early is how a mid-mission join can leave
+      models out of place or the countdown one off (0.9.10).
+  - **Host's MEC Haywire:** the laptop's copy found FinalizeHaywire at
+    frame 520 and released in 0.08 s (laptop 145.16-145.24 s).
+    - The MEC (unit 65) joined XCOM group 63 via unit 21 (pc 166.84 s),
+      and Kc controlled it on the next turn (pc 208.31 s, "host cycled to
+      its unit 65").
+    - The laptop later shot unit 65 (pc 429.65 s), so control had ended.
+      No AI-group redscreen appears anywhere in the PC log.
+    - **Guess:** the displaced entry let the game put the MEC back in
+      its group.
+  - **Laptop's hacks, meter shows the host's roll:**
+    - IntrusionProtocol on objective 946: roll 26, 83%, Hypnography
+      (laptop 232.28 s). The objective shows "hacked" from XCOM turn 6.
+    - Haywire Shutdown on unit 75: roll 48, 100% (laptop 380.80 s).
+  - **Turn flow:** 7 XCOM turns with moves, overwatch, a sniper shot,
+    Aid Protocol and the partner's END TURN ("ready", pc 630.10 s). No
+    refusals or WARNING lines on either PC.
+  - **Mission end:** both laptop soldiers evacuated (pc 726.44, 730.45 s).
+    "An evac is next; tutorial mode off" four times. XCOM won, end frame
+    3063; the laptop showed "mission over" (735.62 s); the host closed the
+    session (742.30 s); back to the main menu with no crash.
+  - **Lag:** the host's per-alien-turn summaries go from rtt 712 to 2379
+    ms and 132 to 368 KB, and 7 skip-aheads on the laptop. This matches
+    the known lag growth.
+  - **Minor log bug:** "Coop hack (host): submitted StandardMove (roll 0)"
+    after each partner hack. The line reads the newest context before the
+    hack's own result is in, so the name and roll are wrong. The real
+    roll is in the partner's "showing the host's roll" line. Logging
+    only.
+  - **Host hitches:** 7 poll gaps of about 1.51 s in a row (pc
+    330.72-339.81 s) during an alien turn, with frames stuck at 1265.
+    Cause not checked; nothing broke.
+- **Changed:** nothing.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "To test I also started doing stuff while the laptop was
+    still joining, including hacking a MEC. Hacking with the laptop works
+    well. Please scrutinize the log. I think I messed up the naming
+    conventions previously, so these two logs are 0914 -pc/laptop-3.log"
+    - **Provided:** I first found both files identical (the laptop's) and
+      started reading the PC's Launch.log in place.
+  - **Prompt (mid-turn):** "Fixed" (Kc replaced m4-0914-pc-3.log with
+    the PC's log).
+    - **Provided:** the findings above, from the replaced pair.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** cmp of the log pairs; greps of both logs at
+    the times cited.
+
+### 2026-11-29 — Session 8 (continued): correction, the shot at the controlled MEC (no code)
+- **Kc:** "when you see it shooting the mech that's me shooting it while
+  it's still under my control".
+- **Correction to the regression-run entry:** "control had ended" was
+  wrong. The laptop's sniper (unit 27) shot MEC 65 on purpose while Kc
+  still controlled it.
+  - The host still cycled to unit 65 at pc 416.46 s; the shot came at
+    429.65 s.
+  - The host's own game listed unit 65 as a valid target for the shot
+    (target index 0), so the game allows it.
+- **What it does show:**
+  - After the shot, the host never cycles to unit 65 again.
+    **Guess:** the shot killed it. Kc can confirm.
+  - If it died while controlled, the game removed the control and ran
+    UpdateForMindControlRemoval. Unlike the 0.9.9 run (pc-2 538.49 s,
+    the same kind of shot), no AI-group redscreen appears.
+    **Guess:** the displaced entry from 0.9.12 lets that removal find
+    the MEC's old group.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "Oh no, when you see it shooting the mech that's me
+    shooting it while it's still under my control"
+    - **Provided:** the correction above.
+  - **Misreads / rule breaks:** I read the shot as proof that control had
+    ended, without checking the host's last cycle to unit 65 (416.46 s).
+  - **How It Was Verified:** greps of m4-0914-pc-3.log at 361-445 s (the
+    cycling lines, the shot, the script stack, no redscreen).
+
+### 2026-11-29 — Session 8 (continued): controlled MECs killed while controlled (no code)
+- **Kc:** "I killed every MEC that I controlled with my own fire before it
+  turned back".
+- **Found (Kc's report plus log counts):** each of those deaths ends the
+  control and runs UpdateForMindControlRemoval. AI-group redscreens
+  ("ObjectID of '0' for class 'XComGameState_AIGroup'") per PC log:
+
+  | Run | Mind-control fix lines | AI-group redscreens |
+  |---|---|---|
+  | 0.9.9 pc-2 (no fix) | 0 | 2 |
+  | 0.9.11 pc-1 (points cleared; the MEC left in its group) | 5 | 8 |
+  | 0.9.12 pc-1 (joins the hacker's group, marked displaced) | 2 | 0 |
+  | 0.9.14 pc-3 | 1 | 0 |
+
+  So since 0.9.12, a controlled MEC that dies while controlled is
+  removed cleanly: the displaced entry lets the game find its old group.
+  This updates the "Guess" lines in the two entries above.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "Maybe, hard to say what shot you're referring to, but I
+    killed every MEC that I controlled with my own fire before it turned
+    back"
+    - **Provided:** the counts above. I named the shot more clearly: the
+      laptop's sniper shot at MEC 65, pc 429.65 s.
+  - **Misreads / rule breaks:** in the last reply I referred to "the shot"
+    without saying which.
+  - **How It Was Verified:** grep counts over the four PC logs.
+
+### 2026-11-29 — Session 8 (continued): MEC 65's death confirmed (no code)
+- **Kc:** "Yes, the sniper shot crit and killed the mec". The laptop's
+  SniperStandardFire at pc 429.65 s killed MEC 65 while Kc controlled it.
+  With no AI-group redscreen in m4-0914-pc-3.log, this is test-backed:
+  a MEC killed while controlled is removed cleanly in 0.9.14. The guess
+  in the correction entry is now confirmed.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "Yes, the sniper shot crit and killed the mec"
+    - **Provided:** the confirmation above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** Kc's report plus the redscreen count (0) in
+    m4-0914-pc-3.log.
+
+### 2026-11-29 — Session 8 (continued): release readiness (no code)
+- **Asked:** whether the mod is ready for release.
+- **Answer given:** the code is ready for the 1.0 swap. No open bug
+  blocks it; the 0.9.14 regression run, the rejoin and melee tests, and
+  the save test all passed. Still needed before upload:
+  - the swap (verbose off, 1.0.0), a build and one short mission;
+  - known-issues.md and the Workshop text rewritten for 1.0, with Kc's
+    credits and links;
+  - the GitHub README (still v0.8.5, and its stale narrative line);
+  - ModPreview.jpg;
+  - the upload with the Highlander required.
+
+  Steam joins were last tested in 0.9.8 (no Steam-path changes since);
+  that's flagged as a risk, not a blocker.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "You think we're ready for release, here?"
+    - **Provided:** the verdict and steps above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** not applicable (an assessment); based on the
+    run entries 2026-11-28 to 11-29 above.
+
+### 2026-11-29 — Session 8 (continued): 1.0 plan and Workshop media advice (no code; waiting for approval)
+- **Asked:** what I'll do for 1.0. Kc builds and uploads, and wants
+  advice on the Workshop description and the media in local/videos.
+- **Proposed (not approved yet):**
+  - Code: `VERBOSE_DEFAULT = false`; version "1.0.0"; the x2proj
+    description without "Test release". The launcher title
+    (x2proj `<Name>`) is an open question for Kc.
+  - Docs in release/: known-issues.md rewritten for 1.0;
+    workshop-description.md as paste-ready BBCode (credits and links
+    left as placeholders for Kc); friend-setup.md checked; a proposed
+    GitHub README text (Kc pastes it into the Fireteam repo, which is
+    outside Artifact5); the release checklist updated.
+  - local/release/ModPreview.jpg (512x512 JPG from assets/icon.png,
+    gitignored).
+  - Media order:
+    - YouTube: video5-side-by-side, then video4-ally, then
+      video1-teamwork (one swear at ~0:51).
+    - Gallery GIF: ally-gif3. ally-gif6 is flagged as 0.3.x prototype
+      footage; gif4/ally-gif5 are alternatives.
+    - Stills: fresh 1.0 screenshots during part C, or frames from video5.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "Tell me what you'll do. I will make and upload the mod
+    after you create it. Including the steam workshop description. But
+    advise what you would do for the description, and the
+    gifs/mp4s/screenshots you would use. They are all in the
+    localideos folder"
+    - **Provided:** the plan, the description outline and the media
+      picks above, plus open questions.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** reads of the x2proj (Name X2TacticalCoop;
+    Description "Test release: ..."), local/videos/README.md and the
+    showcase file listing; PIL 11.3.0 is available for the JPG.
+
+### 2026-11-29 — Session 8 (continued): what ships, and Claude mentions (mod/README.md edited)
+- **Asked:** what the .x2proj does; make sure nothing published comes
+  from the repo outside the mod folder, and that nothing in the mod
+  folder mentions Claude.
+- **Found:**
+  - **.x2proj:** X2ModBuildCommon reads only its first PropertyGroup.
+    `Name` becomes `Title` in the generated X2TacticalCoop.XComMod (the
+    launcher's title); `Description` is the launcher description;
+    `SteamPublishID` becomes `publishedFileId` (0 = not uploaded yet).
+    The .x2proj itself isn't in the built folder.
+  - **The built folder** (game XComGame\Mods\X2TacticalCoop, what the
+    uploader publishes):
+    - X2TacticalCoop.XComMod;
+    - Config/XComEditor.ini, XComEngine.ini, XComGame.ini and
+      XComX2TacticalCoopOwners.ini (comments and a section header only;
+      the game writes owner memory to the player's own config folder);
+    - Localization/X2TacticalCoop.int;
+    - Script/X2TacticalCoop.u;
+    - Src/X2TacticalCoop/Classes/*.uc (34 classes).
+
+    All of it comes from mod/X2TacticalCoop. Nothing from LOG.md, plans/,
+    research/, release/, tool-log/, local/, assets/, mod/README.md or
+    mod/.scripts is in it.
+  - **Claude/Anthropic:** 0 mentions in mod/X2TacticalCoop and in the
+    built folder (text and the compiled .u). The only ones under mod/
+    were two "CLAUDE.md" references in mod/README.md (not published).
+  - **Also in the shipped source:** 20 comment lines quoting Kc ("-- Kc")
+    in 14 classes. No friends' names, emails or course names. Kc decides
+    whether the quotes stay.
+- **Changed:** mod/README.md, the two CLAUDE.md references reworded ("No
+  files copied from the game or the SDK."; "that's the build's normal
+  output"). A recount finds 0 mentions anywhere under mod/. Line endings:
+  CRLF.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "what does .x2proj do here? I want to make sure that
+    nothing that is published has anything from the git outside of the
+    mod folder, and that it doesn't directly mention Claude anywhere in
+    the mod folder"
+    - **Provided:** the findings above and the README edit.
+  - **Misreads / rule breaks:** my first search for "LLM" matched inside
+    "Skullmine". I re-ran it with exact terms.
+  - **How It Was Verified:** a read of the .x2proj and the generated
+    .XComMod; a file listing of the built folder; case-insensitive greps
+    (text and binary) of mod/ and the built folder; a CRLF count of
+    mod/README.md.
+
+### 2026-11-29 — Session 8 (continued): 1.0.0 written; release texts; upload steps (not built)
+- **Planned:** plans/m4-plan.md "1.0.0: release build and Workshop texts"
+  (approved by Kc with the answers quoted there).
+- **Changed (mod):**
+  - X2TC_CoopFixes `VERBOSE_DEFAULT = false`.
+  - X2DownloadableContentInfo `X2TC_VERSION = "1.0.0"`.
+  - x2proj `Name` "Fireteam: Networked Co-Op" (build_common.ps1
+    L368-373 uses it only as the .XComMod Title) and a 1.0
+    `Description`.
+  - Config/XComGame.ini CHModDependency `DisplayName` "Fireteam:
+    Networked Co-Op".
+  - DLCIdentifier, folder, package and classes stay X2TacticalCoop.
+- **Changed (release/):**
+  - known-issues.md rewritten for 1.0;
+  - workshop-description.md as paste-ready BBCode plus the media order;
+  - friend-setup.md (name, v1.0.0, rejoin, catch-up, bug reports, zip
+    mode);
+  - new github-readme.md (proposed README for Kc's repo; drops v0.8.5
+    and the narrative line);
+  - release-checklist.md updated;
+  - the name filled in showcase-guide.md.
+- **Made:** local/release/ModPreview.jpg (512x512, 52 KB, from
+  assets/icon.png; gitignored).
+- **Alternative Mod Uploader (read from Kc's copy in the SDK's
+  Binaries: Firaxis.SteamWorkshop.exe and its DisAsm sources):**
+  - It uploads the folder of the .XComMod you pick
+    (UploadFinalStatusPage: SetItemContent on the .XComMod's folder),
+    looking first in the SDK's XComGame\Mods. The SDK and game copies of
+    the built mod have the same file list.
+  - It takes the title and description from the .XComMod, and asks for a
+    preview image under 1 MB, tags (e.g. "War of the Chosen",
+    "Gameplay") and visibility.
+  - It doesn't set required items.
+  - On a first upload it asks for the .x2proj and writes
+    PublishedFileId.ID next to it. It also sets publishedFileId in the
+    picked .XComMod.
+  - Our build rewrites the .XComMod from the x2proj, so the new ID must
+    also go into the x2proj `SteamPublishID`.
+- **Checks:** `tools/check_unrealscript.py` over the two changed classes:
+  0 problems. Mod files CRLF. "claude" appears in 0 changed mod files.
+  release/showcase-guide.md still says "from CLAUDE.md" in a heading; it's
+  a repo file, not published or pasted. Not built; Kc runs part C.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "The full name is currently Fireteam: Networked Co-Op
+    [...] my github for the mod is here
+    https://github.com/Kcmichalson/X2TacticalCoop. Issues can be listed in
+    the description. Don't mention a course project. I would like to link
+    to the X2 modding discord [...] https://discord.gg/YCNnvj2XuV [...]
+    Swear is fine. Yeah -- Kc is fine, as long as it doesn't mention
+    Claude anywhere"
+    - **Provided:** the plan saved, 1.0.0 written, and the files above.
+  - **Prompt (mid-turn):** "Also I have been advised to use this. So
+    please also look at instructions for this and instruct me once you
+    are finished." [the Alternative Mod Uploader's Workshop page,
+    pasted; Kc copied it into the SDK folder]
+    - **Provided:** the uploader read above and upload steps in chat.
+  - **Misreads / rule breaks:**
+    - One check command wrote /tmp/s.txt (outside Artifact5, and not my
+      scratchpad). I deleted it right away; nothing else was written
+      outside.
+    - The placeholder script first turned the showcase guide's "use
+      {{DECIDED_MOD_NAME}} until Kc picks one" into an odd sentence. I
+      reworded it.
+  - **How It Was Verified:** the syntax check; line-ending and "claude"
+    counts per file; build_common.ps1 L368-373; the uploader's
+    UploadSelectModPage.cs L40-110, UploadFinalStatusPage.cs L125-300,
+    UploadPreviewDataPage.cs L52-133, ModInfo.cs L47-70 and Tags.cs;
+    a file-list diff of the SDK and game mod folders; the JPG opened to
+    check it.
+
+### 2026-11-29 — Session 8 (continued): 1.0.0 part C run read (checklist ticked)
+- **Test:** 1.0.0 built by Kc and played on both PCs, build 8270065. PC
+  host, laptop partner, direct IP, Skirmish Plot_WLD_GP_Blacksite_01.
+  Logs: local/m4-logs/m4-100-pc-1.log (209 KB) and m4-100-laptop-1.log
+  (30 KB).
+- **Kc's report:** "Looks good to me."
+- **Found (test-backed unless marked):**
+  - Version 1.0.0 on both (ping "guest version 1.0.0, mine 1.0.0"; mods
+    and DLC matched). "verbose=False" on both fixes lines, and the
+    partner's log is 30 KB against 380-890 KB for 0.9.x runs. The
+    version, join, owner and error lines are still logged.
+  - Join: history of 120 frames (pc 99.85 s), following at 109.56 s.
+    Units 24 and 27 went to P2 (pc 113.86-113.93 s). The partner made 6
+    moves, and 3 skip-aheads of about 10 s.
+  - No refusals, no AI-group redscreens, no mod errors. The laptop left
+    with LEAVE (279.74 s); the host played on ("the partner can rejoin")
+    and then closed the map. The main menu came back on both.
+  - **Minor (cosmetic):**
+    - Kc clicked the squad rows several times while an update was still
+      playing. The requests queued and applied together (5 change states
+      for 2 soldiers, pc 111.94-113.93 s). No harm.
+    - After its own LEAVE, the laptop briefly shows "CO-OP: HOST
+      DISCONNECTED" on the way to the main menu (laptop 279.74 s; also in
+      earlier runs).
+    - After each skip-ahead, the oldest playing action is still frame 17
+      (X2Action_UpdateUI), a stale action from the join replay, like the
+      X2Action_TargetDefinition noted on 2026-11-28. **Guess:** it
+      inflates the lag measure. It's on the after-1.0 list.
+- **Changed:** release/release-checklist.md, the part C item ticked.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "Looks good to me. Logs attached."
+    - **Provided:** the log check above and the next steps (the upload).
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** greps of both m4-100 logs (version, fixes,
+    join, owners, skip, leave and warning lines); file sizes.
+
+### 2026-11-29 — Session 8 (continued): what the uploader shows players (no code)
+- **Kc:** [screenshot of the Alternative Mod Uploader's "Select the Mod
+  package" page, all checks green, path in the SDK's XComGame\Mods] "What
+  will this be exactly? I will want to rewrite anything that the player
+  might read as a title or description".
+- **Answer:** the built SDK X2TacticalCoop.XComMod (read in place) has
+  - `Title=Fireteam: Networked Co-Op`;
+  - `Description=Two-player networked co-op for XCOM 2: War of the
+    Chosen tactical missions: one shared squad, both players act in the
+    same turn. Requires the Community Highlander. Free, unofficial, and
+    not affiliated with or endorsed by Firaxis Games or 2K.`;
+  - `publishedFileId=0`.
+
+  The uploader sends Title and Description as the Workshop item's title
+  and description (UploadFinalStatusPage SetItemTitle and
+  SetItemDescription, from ModInfo.cs L53-54). The launcher shows the
+  same two lines from the downloaded mod's .XComMod.
+  - To change them for both: edit `<Name>` and `<Description>` in the
+    x2proj, then rebuild before uploading.
+  - The Workshop page's description can be replaced later in the browser
+    (the BBCode); that doesn't change the launcher text.
+  - Also player-facing: the Highlander's missing-dependency popup
+    (Config/XComGame.ini DisplayName) and the in-game UI strings.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the answer above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** a read of the SDK's built .XComMod and
+    Config/XComGame.ini; the uploader source lines cited.
+
+### 2026-11-29 — Session 8 (continued): FIXES button in 1.0 (no code)
+- **Kc edited the x2proj description** (seen on disk): "Two-player
+  networked co-op for XCOM 2: War of the Chosen. Requires Community
+  Highlander. Free, unofficial, and not affiliated with or endorsed by
+  Firaxis Games or 2K." Kept as is; a rebuild puts it in the .XComMod.
+- **Asked:** "Will the fixes button still be public?"
+- **Answer:** yes. CO-OP: FIXES is added unconditionally to both the
+  host's and the partner's Co-op menu (X2TC_CoopListener L186, L198; no
+  constant hides it). That follows Kc's 0.9.0 call ("you can keep the
+  fixes button accessible", LOG.md L6455). The 1.0 texts rely on it:
+  SAFE MODE, and the Verbose log tick for bug reports.
+  - The switches are config variables that are never saved
+    (X2TC_CoopFixes L63-64), so every launch starts with all fixes on
+    and Verbose off.
+  - Hiding it would need a small code change and a rebuild; offered,
+    not recommended.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "Will the fixes button still be public?"
+    - **Provided:** the answer above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** reads of X2TC_CoopListener L180-200 and
+    X2TC_CoopFixes L60-72; grep of LOG.md for Kc's 0.9.0 quote.
+
+### 2026-11-29 — Session 8 (continued): rebuilt for upload (no code)
+- **Kc:** changed the description and rebuilt; asked whether to upload
+  from the SDK mod folder.
+- **Checked (read in place):** the SDK's XComGame\Mods\X2TacticalCoop
+  was rebuilt at 04:05.
+  - X2TacticalCoop.XComMod: `Title=Fireteam: Networked Co-Op`, Kc's
+    description, `publishedFileId=0` (a new item).
+  - 42 files: Config, Localization, Script\X2TacticalCoop.u (1.0.0
+    inside), Src.
+  - Answer: yes, pick that .XComMod in the uploader.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "Okay I changed the description and rebuilt, now I can
+    just upload the file from the sdk/mod folder?"
+    - **Provided:** yes, with the upload reminders.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** a file listing and a read of the SDK's built
+    folder and .XComMod.
+
+### 2026-11-29 — Session 8 (continued): FIXES renamed EXPERIMENTAL FIXES (not rebuilt)
+- **Asked (Kc):** "Can you rename Fixes to Experimental Fixes so the
+  player isn't inclined to click on it".
+- **Changed (labels only):**
+  - X2TC_CoopListener: all four "CO-OP: FIXES" labels (the two menu
+    items L186/L198 and the two old button-column calls L120/L136) now
+    read "CO-OP: EXPERIMENTAL FIXES". The menu tooltip is "For
+    troubleshooting only: switch co-op fixes off on this PC if one
+    misbehaves".
+  - X2TC_CoopFixesScreen L78: header "CO-OP: EXPERIMENTAL FIXES" (+
+    version), text starting "For troubleshooting. This PC only. ...".
+  - The longest menu label was already "CO-OP: HOST (STEAM) (v1.0.0)",
+    longer than the new one, in a 330 px panel. The fixes screen is 700
+    px wide.
+  - release/workshop-description.md, friend-setup.md, github-readme.md
+    and known-issues.md: "CO-OP: FIXES" → "CO-OP: EXPERIMENTAL FIXES"
+    (7 places; none left).
+- **Checks:** `tools/check_unrealscript.py` over both classes: 0
+  problems. CRLF kept; no "claude". **Needs a rebuild before the
+  upload,** since the SDK's built folder still has the old labels.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the rename, and a note to rebuild before uploading.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** greps for the label in the mod and release
+    files; the syntax check; line-ending counts.
+
+### 2026-11-29 — Session 8 (continued): which .x2proj to link (no code)
+- **Kc:** asked whether "Select Mod Project to link with upload" means the
+  one in the SDK folder.
+- **Answer:** no, the repo's
+  Artifact5\mod\X2TacticalCoop\X2TacticalCoop.x2proj. The SDK has no
+  .x2proj (find to depth 5). The uploader writes PublishedFileId.ID next
+  to the picked file; that's a small ID-only file in the repo.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "To confirm when you say this do you mean the one in the
+    sdk folder? [the Select Mod Project step]"
+    - **Provided:** the answer above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** a find for *.x2proj in the SDK folder.
+
+### 2026-11-29 — Session 8 (continued): project vs package (no code)
+- **Kc:** [screenshot of Artifact5\mod\X2TacticalCoop with
+  X2TacticalCoop.x2proj selected] "so this one? Why did I use the other
+  one earlier?"
+- **Answer:** yes, that one. The earlier pick was the built package (the
+  SDK's .XComMod: the files that get uploaded). The project link only
+  records the Workshop ID next to the source project.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the answer above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** not applicable (an explanation); the
+    uploader source read earlier (UploadSelectModPage,
+    UploadFinalStatusPage L150-170).
+
+### 2026-11-29 — Session 8 (continued): first upload failed, LimitExceeded (x2proj ID set)
+- **Kc:** [screenshot of the uploader's log] The item was created
+  (PublishedFileId 3847962847) and the publishedFileId set in the
+  .XComMod. The preview was set to Artifact5ssets\icon.png (not
+  localelease\ModPreview.jpg). The content upload reached 1288756 of
+  1597750 bytes, then "Failed to submit item update -
+  k_EResultLimitExceeded".
+- **Found:**
+  - mod/X2TacticalCoop/PublishedFileId.ID holds 3847962847. The SDK's
+    built .XComMod has publishedFileId=3847962847.
+  - The built .u has the EXPERIMENTAL FIXES labels, so the rename was
+    rebuilt before this upload.
+  - **From memory of Steamworks' SubmitItemUpdate docs (not re-checked
+    here):** LimitExceeded means the preview image is over 1 MB, or the
+    user's Steam Cloud space for the app is full. icon.png is 284 KB.
+    **Guess:** XCOM 2's Steam Cloud saves have filled Kc's quota.
+- **Changed:** x2proj `SteamPublishID` 0 → 3847962847, so rebuilds keep
+  the ID (from the approved 1.0 plan).
+- **Session 8 prompt log (continued):**
+  - **Prompt:** [the screenshot above, no text]
+    - **Provided:** the cause, the retry steps (ModPreview.jpg, update
+      the existing item, check the Steam Cloud space) and the ID change.
+  - **Misreads / rule breaks:** none noticed. I didn't read Steam's
+    workshop_log.txt (outside the allowed folders).
+  - **How It Was Verified:** reads of PublishedFileId.ID, the SDK's
+    .XComMod, and a grep of the built .u.
+
+### 2026-11-29 — Session 8 (continued): second upload failed, LimitExceeded again (no code)
+- **Kc:** [screenshot] "weird". The uploader updated the existing item
+  3847962847 with preview assets\icon512.png (Kc's new 98 KB file), then
+  failed at submit before any content was sent ("Uploading Content - 0 of
+  0 bytes", k_EResultLimitExceeded).
+- **Found:** the uploader runs as app 268500 (its steam_appid.txt). With
+  a 98 KB preview, the over-1 MB cause is ruled out.
+  **Guess (likely):** Kc's Steam Cloud space for XCOM 2 is full;
+  Workshop uploads go through the uploader's Steam Cloud space for the
+  app.
+- **Advised:** check XCOM 2's Steam Cloud usage on Steam's Remote Storage
+  page. Back up the local saves first; freeing cloud space means
+  deleting cloud files, which is Kc's decision. Then retry the same item.
+  Alternatives: Steam's workshop_log.txt for detail.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** [screenshot of the second failed upload] "weird"
+    - **Provided:** the diagnosis and the steps above.
+  - **Misreads / rule breaks:** none noticed. No Steam files were read
+    or changed.
+  - **How It Was Verified:** reads of the uploader's steam_appid.txt and
+    the assets folder listing.
+
+### 2026-11-29 — Session 8 (continued): SDK uploader instead? (no code)
+- **Kc:** "Maybe I should just try uploading it with the actual SDK and
+  not this thing".
+- **Advised:**
+  - **Guess:** the SDK's ModBuddy uploader calls the same Steam Workshop
+    API as XCOM 2's account, so a full cloud quota fails the same way.
+  - The project can't be opened in ModBuddy as it is: the x2proj comment
+    says there's no .XCOM_sln and no file lists. Setting that up is a
+    change to propose and plan.
+  - The r/xcom2mods wiki (read earlier this session) reports the same
+    "Limit exceeded" on new uploads with the stock tools.
+  - So check the Steam Cloud usage first.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the advice above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** the x2proj header comment; the wiki result
+    from the earlier web search.
+
+### 2026-11-29 — Session 8 (continued): cause confirmed, Steam Cloud full (small preview made)
+- **Kc:** [screenshot: XCOM 2 Steam Cloud "95.32 MB stored / 45.66 KB
+  available"] "oh wait yeah that's it huh".
+- **Found (test-backed by Kc's screenshot):** the cloud has 45.66 KB free,
+  and both previews (284 KB, 98 KB) were bigger. That fits
+  LimitExceeded.
+- **Made:** local/release/ModPreview-small.jpg (512x512, JPEG quality 70,
+  29,275 bytes; checked by eye). It fits in the free space without
+  deleting anything.
+- **Advised:**
+  - Retry item 3847962847 with that preview.
+  - **Guess:** whether the 1.6 MB of content also needs cloud space is
+    unknown. The first try sent 1.29 MB before failing, so it may not.
+  - If it still fails: back up SaveData, then free XCOM 2 cloud space
+    (Kc's decision; deletions sync).
+  - The full-size preview can replace the small one later, after space
+    is freed.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the small preview and the steps above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** file size from PIL's save; the JPG opened to
+    check it.
+
+### 2026-11-29 — Session 8 (continued): freeing Steam Cloud space (no code)
+- **Kc:** [screenshot: still 95.32 MB stored / 45.66 KB available]
+  "cut them somewhere else, how to free up the cloud space?"
+- **Advised (general Steam behaviour, from memory; not tested here):**
+  - Steam syncs XCOM 2's cloud only when the game starts and closes. Kc
+    starts XCOM 2 to the main menu and quits, then rechecks the number.
+  - If Steam puts the saves back instead (or shows a sync-conflict
+    dialog), delete the unwanted saves from the game's own Load screen.
+    The cut copies are the backup. Then quit and recheck.
+  - The game, Steam and the saves are Kc's to run and decide.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the steps above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** not applicable (advice, labelled as from
+    memory).
+
+### 2026-11-29 — Session 8 (continued): cloud space freed (no code)
+- **Kc:** [screenshot: XCOM 2 Steam Cloud "2.07 MB stored / 93.30 MB
+  available", cloud status uploading 100%] "alright now what".
+- **Advised:** wait until the cloud status finishes. Then retry the
+  uploader on item 3847962847 with the SDK .XComMod and
+  localelease\ModPreview.jpg (Friends only or Hidden first). Then the
+  page steps: BBCode description, the Highlander as a required item,
+  the bug-report discussion, media, then Public. Send the Workshop link
+  for the docs.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the steps above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** not applicable (next steps).
+
+### 2026-11-29 — Session 8 (continued): upload succeeded (no code)
+- **Kc:** [two screenshots] The uploader updated item 3847962847 with
+  preview assets\icon512.png and logged "Success!". The Workshop list
+  shows "[WOTC] Fireteam: Networke..." with the icon.
+- **Concern:** the log says "Uploading Content - 0 of 0 bytes" before
+  Success. **Guess:** Steam had the content from the failed first try
+  (1.29 MB of 1.6 MB sent) and saw nothing new, or it has incomplete
+  files. Not checked.
+- **Advised:** check the page's File Size (about 1.6 MB expected). Then
+  subscribe and confirm the downloaded mod loads (launcher shows
+  Fireteam: Networked Co-Op; main menu shows CO-OP (v1.0.0)), ideally on
+  the laptop with only the Workshop copy. If the size is wrong, re-upload
+  after a rebuild. The x2proj already holds SteamPublishID 3847962847.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** [the two screenshots, no text]
+    - **Provided:** the concern and the checks above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** not applicable (screenshots read).
+
+### 2026-11-29 — Session 8 (continued): Workshop page live (Friends-only); link filled
+- **Kc:** [screenshot of the Workshop page] "Alright now what to put
+  here". Item 3847962847, "[WOTC] Fireteam: Networked Co-Op",
+  Friends-only, tags War of the Chosen and Gameplay, File Size 1.598 MB
+  (matches the 1597750 bytes of the build, so the content is complete),
+  short launcher description shown.
+- **Changed:** the Workshop link
+  https://steamcommunity.com/sharedfiles/filedetails/?id=3847962847
+  filled into release/friend-setup.md and release/github-readme.md
+  (built from the item ID); the checklist line notes it.
+- **Advised:** the page steps (Edit title & description: paste the
+  BBCode; Required Items: the Highlander; Edit Links: GitHub; a
+  Discussions thread for bug reports; images and videos; a change note;
+  then Public), and the subscribe test.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the steps and the filled links.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** placeholder counts per file; the file size
+    from Kc's screenshot against the uploader's byte count.
+
+### 2026-11-29 — Session 8 (continued): crediting Mr.Fear? (no code)
+- **Kc:** "Also should i shout out mr fear for their initial encouragement
+  and explanation of net code?"
+- **Advised:** Kc's call. A thank-you fits: CLAUDE.md records Mr.Fear's
+  explanations, the two-player network limit and the console/config
+  advice. Suggested asking Mr.Fear first whether they'd like to be named
+  and how. Offered a one-line Credits entry in Kc's words: "Thanks to
+  Mr.Fear (author of the Modern Multiplayer Mod) for early encouragement
+  and for explaining XCOM 2's network code". I'll add it to
+  workshop-description.md and github-readme.md once Kc confirms. Nothing
+  changed.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the advice above.
+  - **Misreads / rule breaks:** none noticed. No facts about Mr.Fear
+    beyond Kc's words and CLAUDE.md.
+  - **How It Was Verified:** not applicable (advice).
+
+### 2026-11-29 — Session 8 (continued): review of Kc's Workshop description (no code)
+- **Kc:** "How's this" [Kc's own rewrite of the BBCode description,
+  pasted].
+- **Reviewed:**
+  - Bullets show as `[]` (probably the chat ate the `*`; Steam needs
+    `[*]`).
+  - The Bug reports [list] has no `[*]`, and the Verbose log / Launch.log
+    steps are dropped.
+  - "Thanks to the Mr.Fear" → "Thanks to Mr.Fear" (and whether Mr.Fear
+    agreed to be named).
+  - Small wording and punctuation fixes.
+  - Quicksave was joined to the hack bullet.
+  - Suggested keeping "start the game before accepting an invite", the
+    class-conflict half-sentence, `-allowConsole`, and "may misbehave".
+  - Content claims checked against the tests: the optional soldier
+    assignment is the ownership setting on CO-OP: SQUAD (bOwnershipOn).
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the review above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** reading Kc's text against
+    release/known-issues.md and the session settings in X2TC_CoopSession
+    (bOwnershipOn).
+
+### 2026-11-29 — Session 8 (continued): Kc's description cleaned (chat only, no file)
+- **Kc:** "Please add those asterisks for me and fix the formatting and
+  punctuation. Use Client. The other known issue things are fine.. Give
+  it to me in a code block, not in a file." [Kc's description again,
+  with a new Bug reports line about enabling verbose logging]
+- **Provided (chat only):** the BBCode with `[*]` bullets, line breaks,
+  "client" throughout (was partly "partner"), punctuation fixes, the
+  quicksave line split into its own bullet, "Thanks to Mr.Fear", the Bug
+  reports list given `[*]` items, and the Verbose log label and
+  Launch.log location named. No known issues added. No file changed.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the code block.
+  - **Misreads / rule breaks:** none noticed. Two small content
+    additions, listed in the reply: the log's folder, and "Verbose log"
+    as the on-screen label.
+  - **How It Was Verified:** the checkbox label from
+    X2TC_CoopFixesScreen L118 ("Verbose log (for bug reports; not a
+    fix)").
+
+### 2026-11-29 — Session 8 (continued): LWOTC compatibility (no code)
+- **Kc:** "also this is not currently compatible with lwotc right".
+- **Answer:** right, not supported in 1.0. From the 2026-11-21 audit
+  (source only, never tested in game): LWOTC's
+  `FinalizeUnitAbilitiesForInit` returns early in multiplayer, so units
+  created after HOST (reinforcements, mid-mission spawns) miss its
+  abilities. That's why LWOTC was recommended out of 1.0. No class
+  override clash was found. Covert Infiltration (MIT) wasn't tested
+  either. Suggested a Compatibility bullet: "Not supported with Long War
+  of the Chosen (LWOTC) in 1.0; untested with other large overhaul mods."
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the answer and the suggested line.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** LOG.md 2026-11-21 audit entry (L4842-4860).
+
+### 2026-11-29 — Session 8 (continued): required DLC and items (no code)
+- **Kc:** [owner controls screenshot] "any required DLC? or just
+  highlander".
+- **Answer:**
+  - Required DLC: War of the Chosen only. The .XComMod has
+    RequiresXPACK=true, and the mod needs it.
+  - Required Items: [WOTC] Community Highlander only. Not the Alien
+    Hunters Highlander, which is only for Alien Hunters owners.
+  - Other DLC (Alien Hunters, Shen's Last Gift, TLP, the day-0 pack)
+    aren't required. Both PCs just need the same list; all test runs had
+    DLC_1-3, TLE and Day0 on both, so a setup without them is untested.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the answer above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** the built .XComMod (RequiresXPACK=true); the
+    mod-and-DLC match lines in the test logs.
+
+### 2026-11-29 — Session 8 (continued): Workshop screenshots picked
+- **Kc:** "Please decide on 5-9 screenshots from
+  localideos\screenshots. There's a readme for your convenience".
+- **Picked 8 (in upload order), from the README and a contact sheet of
+  16 candidates:** 21 (client screen, explosion, FRIENDLY ACTION), 04
+  (CO-OP: SQUAD), 19 (client screen, Fire Weapon close-up), 03 (Reaper
+  in Shadow, "your partner's turn"), 14 (Haven explosion), 23 (client
+  screen, SPARK), 02 (Hunter defeated), 29 (Hunter arrives).
+  - Left out: 17-18 (prototype build), 35 (dark), the non-co-op stills.
+  - 04 shows "v0.9.8" in its title: an older UI version, noted for Kc.
+- **Made:** local/videos/screenshots/workshop/01-08 *.jpg (1920x1080,
+  quality 90, 234-445 KB; the PNGs are 1-2.7 MB). Gitignored.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the 8 picks, their order and the JPG copies.
+  - **Misreads / rule breaks:** none noticed. The contact sheet is in my
+    scratchpad.
+  - **How It Was Verified:** the README table; the contact sheet viewed;
+    JPG sizes from the save.
+
+### 2026-11-29 — Session 8 (continued): YouTube for the three videos (no code)
+- **Kc:** "Okay and upload those three to yt? is my personal channel fine?"
+- **Advised:**
+  - Kc's choice. A personal channel works; the Workshop only needs
+    YouTube links. It shows the channel name to visitors.
+  - Unlisted is enough for the Workshop.
+  - The friend's voice is OK per the videos README (the friend agreed).
+  - Suggested titles and a one-line description with the
+    free/unofficial line (showcase-guide).
+  - YouTube may flag game audio (**guess**); a claim usually only limits
+    monetization.
+  - Link YouTube in the Workshop's "Add/edit images & videos" page.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the advice above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** local/videos/README.md (voice consent,
+    files), release/showcase-guide.md (unofficial line).
+
+### 2026-11-29 — Session 8 (continued): GIFs shrunk for Steam's 2 MB limit
+- **Kc:** [Steam dialog: "Preview images cannot be larger than 2 MB"]
+  "Are gifs really limited to 2 mb? can you manage to decrease the size
+  of the current gifs somehow?" Then: "The ones I'm using arte in
+  local/release-shots".
+- **Found (test-backed by Steam's dialog):** Workshop images, GIFs
+  included, are limited to 2 MB.
+- **Made (ffmpeg palette re-encode, full length, no trim; originals
+  untouched):** local/release-shots/under2mb/
+  - gif4-partner-kills-hunter.gif: 480 px, 12 fps, 128 colours, 1.91 MB
+    (from 640 px, 2.73 MB). Good quality.
+  - ally-gif3-iron-storm-reaper.gif: 320 px, 6 fps, 32 colours, 1.82 MB
+    (from 13.8 MB, 19.2 s).
+  - ally-gif5-horde-hunter.gif: 320 px, 6 fps, 32 colours, 1.62 MB
+    (from 12.2 MB, 19.5 s).
+  - The two 19 s GIFs only fit at that low quality. Offered: trim each to
+    a 6-8 s stretch Kc picks (hard cut, allowed by the media rules) at
+    about 400 px and 8-10 fps, or rely on the videos.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above (two messages).
+    - **Provided:** the three files and the options.
+  - **Misreads / rule breaks:** I first probed the showcase/ copies; Kc
+    pointed to local/release-shots (same three GIFs, same sizes).
+  - **How It Was Verified:** ffprobe of the sources; the output sizes
+    from the script (scratchpad shrink_gifs.py).
+
+### 2026-11-29 — Session 8 (continued): page review; Workshop download test plan (no code)
+- **Kc:** [three screenshots of the Workshop page: Friends-only, under
+  Steam's automated content check, Required DLC War of the Chosen,
+  Required item X2WOTCCommunityHighlander, Bug reports & feedback
+  discussion, screenshots and videos added] "I'm gonna post the page in
+  the discord for a look over before I make it live. Also I am going to
+  delete my local copy on my laptop / pc (disable the directory in AML)
+  and then download the steam workshop version to confirm it works. Sound
+  good? Decided to kill the gifs they look bad."
+- **Advised:**
+  - Sound plan.
+  - Friends-only (and the content check) hides the page from Discord
+    members who aren't Steam friends: use Unlisted if Change Visibility
+    offers it, or share screenshots.
+  - To prove the Workshop copy loaded, check Launch.log's "Checking DLC
+    installation for ..." line: workshop\content8500847962847,
+    not ...\XComGame\Mods\X2TacticalCoop. CO-OP (v1.0.0) alone can't
+    tell the two apart.
+  - A later build copies the local mod into the game's Mods folder again.
+  - Page notes:
+    - The class-override bullet is gone from Compatibility.
+    - "I am currently working on this" (LWOTC) promises after-1.0 work
+      (showcase-guide); Kc's call.
+  - GIFs dropped (Kc).
+- **Session 8 prompt log (continued):**
+  - **Prompt:** as quoted above.
+    - **Provided:** the advice above.
+  - **Misreads / rule breaks:** none noticed.
+  - **How It Was Verified:** the page screenshots against
+    release/workshop-description.md; the "Checking DLC installation" line
+    format from m4-0915/0914 logs.

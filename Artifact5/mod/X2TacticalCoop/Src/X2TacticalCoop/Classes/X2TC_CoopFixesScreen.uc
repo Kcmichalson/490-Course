@@ -75,7 +75,7 @@ simulated function InitScreen(XComPlayerController InitController, UIMovie InitM
 	PanelBG = Spawn(class'UIBGBox', Container).InitBG('X2TC_FixesBG', 0, 0, PANEL_WIDTH, PANEL_HEIGHT);
 
 	Header = Spawn(class'UIX2PanelHeader', Container);
-	Header.InitPanelHeader('X2TC_FixesHeader', "CO-OP: FIXES" @ class'X2TC_CoopListener'.static.VersionTag(), "This PC only. All on at launch. Turn one off only if it misbehaves, and tell the host.");
+	Header.InitPanelHeader('X2TC_FixesHeader', "CO-OP: EXPERIMENTAL FIXES" @ class'X2TC_CoopListener'.static.VersionTag(), "For troubleshooting. This PC only. All on at launch. Turn one off only if it misbehaves, and tell the host.");
 	Header.SetHeaderWidth(PANEL_WIDTH - 20);
 	Header.SetPosition(10, 10);
 

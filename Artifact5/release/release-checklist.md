@@ -1,50 +1,52 @@
-# Release checklist (1.0 by Dec 6)
+# Release checklist (1.0.0)
 
 Schedule: plans/m4-plan.md. Kc does every upload and every public step.
+Updated 2026-11-29 for the 1.0.0 build.
 
-## Name (by about Dec 3)
-- [ ] **Decide the release name** (Kc).
-- [ ] Replace `{{DECIDED_MOD_NAME}}` in every file in `release/` at once.
-- [ ] Set the launcher title and description in
-      `mod/X2TacticalCoop/X2TacticalCoop.x2proj` (Name, Description). The
-      folder, package and class names stay X2TacticalCoop / X2TC.
+## Name
+- [x] **Release name** (Kc): Fireteam: Networked Co-Op. X2TacticalCoop
+      stays the internal name (folder, package, DLCIdentifier, classes,
+      the X2TC log tag).
+- [x] Name filled in every file in `release/`.
+- [x] Launcher title and description set in
+      `mod/X2TacticalCoop/X2TacticalCoop.x2proj` (Name, Description), and
+      the Highlander's dependency popup name in `Config/XComGame.ini`.
 
 ## Build
-- [ ] 0.8.0 and 0.8.1 checklists passed; results in LOG.md with build IDs.
-- [ ] Fix D: kept or removed (0.8.1 decision).
-- [ ] Decide whether the M2 main-menu MULTIPLAYER button ships.
-- [ ] Full code audit done (plans/m4-plan.md, "Code audit before 1.0");
-      findings in LOG.md, and any fixes Kc approves are built and tested.
-- [ ] **Save without the mod (Kc; one PC, no co-op needed; plans/m4-plan.md,
-  0.8.2 "Saves and the co-op passive").** With the mod enabled:
-  1. In a Skirmish or campaign mission (not hosting), make one move and
-     save from the pause menu (tactical save).
-  2. In a campaign, save on the Avenger (strategy save).
-  3. Quit, disable X2TacticalCoop in the launcher (keep the Highlander),
-     and load the tactical save. Note any warning and its buttons, then
-     load anyway.
-  4. Play two turns (a flanking shot, end turn) and finish or evac the
-     mission. Note any crash, freeze or error popup.
-  5. Load the strategy save, play one mission and return.
-  6. Re-enable the mod and copy each `Launch.log`.
-
-  Result decides the known-issues line, the Workshop note, or the fallback
-  in the plan.
-- [ ] Version set to 1.0.0 (`X2DownloadableContentInfo_X2TacticalCoop.uc`).
-- [ ] `SHOW_TEST_BUTTONS` is false (`X2TC_MainMenuListener.uc`).
-- [ ] Release-candidate friend playtest (~Dec 1-3); feedback in LOG.md in
-      their words.
+- [x] Test runs passed through 0.9.14 (LOG.md, build 8270065).
+- [x] Fix D removed (0.8.x).
+- [x] The M2 MULTIPLAYER button doesn't ship (`SHOW_TEST_BUTTONS = false`).
+- [ ] Full code audit (plans/m4-plan.md, "Code audit before 1.0"). Not
+      done; only the 2026-11-28 review of 0.8.7-0.9.7. Deferred by Kc's
+      release call.
+- [x] **Save without the mod** (2026-11-29): a tactical save loads after
+      the missing-mod warning; some units misbehaved for the rest of that
+      mission. Result: "add or remove it between missions". The Avenger
+      save wasn't tested (no campaign save at hand).
+- [x] Version set to 1.0.0; Verbose log off by default.
+- [x] **Part C (Kc, 2026-11-29):** 1.0.0 built and played (Blacksite,
+      join, squad split, 6 partner moves, LEAVE). Version 1.0.0 on both,
+      verbose=False on both; the partner's log was 30 KB (0.9.x: 380-890
+      KB). Logs: local/m4-logs/m4-100-pc-1.log, m4-100-laptop-1.log.
+- [x] Friend playtests (0.9.x, LOG.md).
 
 ## Page
-- [ ] Fill in `{{CONFIRM_AFTER_CAMPAIGN_TEST}}`, `{{LINK_TO_FRIEND_SETUP}}`,
-      `{{WORKSHOP_LINK}}`, `{{VERSION}}`, `{{CREDITS}}` and the known issues
-      (Kc decides the credits).
-- [ ] Free, unofficial, not endorsed: the line is on the page. No
+- [x] Workshop text: `release/workshop-description.md` (paste-ready
+      BBCode, with the media order).
+- [x] Workshop link filled in `friend-setup.md` and `github-readme.md`:
+      https://steamcommunity.com/sharedfiles/filedetails/?id=3847962847
+- [ ] Make the Workshop bug-report discussion (Kc).
+- [x] Free, unofficial, not endorsed: the line is on the page. No
       donation or payment links anywhere.
-- [ ] Compatibility section names the class override.
-- [ ] Preview image: Kc's own screenshot, kept in `local/` (not committed).
+- [x] Compatibility section names the class override.
+- [x] Preview image: `local/release/ModPreview.jpg` from Kc's icon (not
+      committed).
+- [ ] Update the GitHub README from `release/github-readme.md` (Kc).
 
 ## Publish (Kc)
-- [ ] Upload to the Workshop; the Highlander listed as a required item.
+- [ ] Upload with the Alternative Mod Uploader (steps in LOG.md and the
+      chat); the Highlander listed as a required item.
+- [ ] Put the Workshop item's ID into `SteamPublishID` in the x2proj, so
+      later builds keep it.
 - [ ] Subscribe from a clean setup and run one mission to check it loads.
 - [ ] Record the Workshop link and build ID in LOG.md.

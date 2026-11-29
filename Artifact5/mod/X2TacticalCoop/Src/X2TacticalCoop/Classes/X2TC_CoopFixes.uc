@@ -58,7 +58,7 @@ const FIX_MC_GROUP = 28;       // 0.9.11: a mind-controlled unit leaves its old 
 const FIX_COUNT = 29;
 
 // The Verbose log switch at launch (true: playtest builds; false: 1.0).
-const VERBOSE_DEFAULT = true;
+const VERBOSE_DEFAULT = false;
 
 // Config only so that run-time "default." assignments compile; never saved (see above).
 // Each stores OFF: false (the value at every launch) means the fix runs.

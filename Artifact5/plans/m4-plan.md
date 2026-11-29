@@ -1960,3 +1960,69 @@ Not in 0.9.13: waypoints (Ctrl+right-click), which are after 1.0.
 **Test (Kc):** from the laptop, a Ranger slash where several attack tiles
 are valid, picking one that isn't the nearest. The Ranger should go to
 that tile on both PCs. The PC log shows "melee path of N tiles used".
+
+## 0.9.14: rejoin after the partner drops (approved by Kc, 2026-11-29)
+**Kc:** "Fix rejoin before release and give a quick test." From the 0.9.9
+run (LOG.md, 2026-11-28): after the laptop left mid-mission, each rejoin
+got "history already sent; ignoring the request". `bHistorySent` is only
+cleared by ResetSession.
+
+1. **X2TC_CoopSession.OnConnectionClosed (host, partner gone):** also
+   clear the per-partner state:
+   - `bHistorySent`, so the next request gets the whole mission again
+     (the pacer has sent 560-frame mid-mission joins, 0.9.10);
+   - `bGuestReady`;
+   - `bVersionMismatch` and `bContentMismatch`, which the next ping sets
+     again.
+
+   Owners, remembered assignments and the Steam session stay, so a
+   rejoining partner gets its soldiers back (as after the 0.9.11 reload)
+   and can rejoin from the same invite or JOIN BY IP. Log: "a rejoin
+   will get the whole mission again".
+2. Version 0.9.14, verbose still on.
+
+**Test (Kc, PC + laptop):** host, the laptop joins and gets two soldiers.
+Then the laptop clicks LEAVE mid-mission and joins again.
+- The PC log shows "sending history" a second time, not "already sent".
+- The laptop loads in, its soldiers are back, and play goes on.
+
+## 1.0.0: release build and Workshop texts (approved by Kc, 2026-11-29)
+**Kc:** "Tell me what you'll do. I will make and upload the mod after you
+create it. Including the steam workshop description." Answers: the name
+is "Fireteam: Networked Co-Op" where possible (X2TacticalCoop stays as the
+internal name); source at https://github.com/Kcmichalson/X2TacticalCoop;
+known issues listed in the description; no course mention; bug reports
+via the XCOM 2 modding Discord (https://discord.gg/YCNnvj2XuV; search for
+the mod's thread) or a Workshop bug-report discussion Kc will make; the
+swear in video1 is fine; "-- Kc" comments stay, with no Claude mention.
+
+1. **Code:**
+   - `VERBOSE_DEFAULT = false`;
+   - `X2TC_VERSION = "1.0.0"`;
+   - x2proj `Name` "Fireteam: Networked Co-Op" (the build only writes
+     it as the launcher Title, build_common.ps1 L368-373) and a 1.0
+     `Description`;
+   - XComGame.ini CHModDependency `DisplayName` "Fireteam: Networked
+     Co-Op" (the Highlander's missing-dependency popup).
+
+   DLCIdentifier, folder, package and class names stay X2TacticalCoop.
+2. **release/known-issues.md:** rewritten for 1.0 from the test runs.
+3. **release/workshop-description.md:** paste-ready BBCode. Description,
+   features (tested only), how to play, requirements, compatibility,
+   known issues, bug reports, source link. Free, unofficial, not
+   endorsed.
+4. **release/friend-setup.md:** the name and version filled, steps
+   checked against 1.0.
+5. **release/github-readme.md:** proposed README text for Kc's
+   X2TacticalCoop repo (outside Artifact5; Kc pastes it).
+6. **release/release-checklist.md:** done items ticked.
+7. **local/release/ModPreview.jpg:** 512x512 JPG from assets/icon.png
+   (gitignored).
+8. Checks: syntax check, CRLF, no Claude/Anthropic in mod/. Kc builds and
+   runs part C (one short co-op mission on 1.0.0).
+
+**1.0.0 addition (Kc, 2026-11-29):** "Can you rename Fixes to Experimental
+Fixes so the player isn't inclined to click on it". The button and the
+screen title read CO-OP: EXPERIMENTAL FIXES, with "For troubleshooting"
+tooltip and header text. The release texts follow. Label text only; Kc
+rebuilds before uploading.

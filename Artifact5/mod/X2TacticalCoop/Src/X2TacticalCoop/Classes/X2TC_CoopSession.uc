@@ -3452,6 +3452,15 @@ function OnConnectionClosed(int ConnectionIdx)
 		}
 		UpdateBanner();
 		GetPacer().DropHeld("the partner left");
+		// 0.9.14: let the partner rejoin this mission. bHistorySent was only cleared by
+		// ResetSession, so every rejoin got "history already sent" (0.9.9 run). Owners,
+		// remembered assignments and the Steam session stay, so a rejoining partner gets
+		// its soldiers back; the next ping checks the version and content again.
+		bHistorySent = false;
+		bGuestReady = false;
+		bVersionMismatch = false;
+		bContentMismatch = false;
+		`log("Coop host: the partner can rejoin; a rejoin will get the whole mission again", , 'X2TC');
 	}
 }
 

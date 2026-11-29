@@ -117,7 +117,7 @@ event OnInit(UIScreen Screen)
 			// The co-op squad screen (owners and settings; view only unless allowed).
 			AddButton(Screen, 'X2TC_CoopSquadButton', "CO-OP: SQUAD", OnSquadClicked, 470);
 			// The fix switches and SAFE MODE (this machine only).
-			AddButton(Screen, 'X2TC_CoopFixesButton', "CO-OP: FIXES", OnFixesClicked, 520);
+			AddButton(Screen, 'X2TC_CoopFixesButton', "CO-OP: EXPERIMENTAL FIXES", OnFixesClicked, 520);
 			AddStatusText(Screen, 580);
 			`log("Coop: LEAVE, NEXT SOLDIER, MOVE, END TURN, SQUAD and FIXES buttons added to the guest's tactical HUD", , 'X2TC');
 			class'X2TC_CoopFixes'.static.LogState("guest's tactical HUD");
@@ -133,7 +133,7 @@ event OnInit(UIScreen Screen)
 			// Host over Steam (private Steam session, then the invite overlay).
 			AddButton(Screen, 'X2TC_CoopHostSteamButton', "CO-OP: HOST (STEAM)", OnHostSteamClicked, 410);
 			// The fix switches and SAFE MODE (this machine only).
-			AddButton(Screen, 'X2TC_CoopFixesButton', "CO-OP: FIXES", OnFixesClicked, 460);
+			AddButton(Screen, 'X2TC_CoopFixesButton', "CO-OP: EXPERIMENTAL FIXES", OnFixesClicked, 460);
 			AddStatusText(Screen, 520);
 			`log("Coop: HOST, END TURN and FIXES buttons added to the tactical HUD (tutorial mission=" $ IsTutorialMission() $ ")", , 'X2TC');
 			class'X2TC_CoopSession'.static.LogNetDiagnostics("tactical HUD, before HOST");
@@ -183,7 +183,7 @@ function AddReleaseHUD(UIScreen Screen, X2TC_CoopSession GuestSession)
 		AddButton(Screen, 'X2TC_CoopGuestEndTurn', "CO-OP: END TURN (READY)", OnGuestEndTurnClicked, 94);
 		Menu.AddItem('X2TC_CoopSquadButton', "CO-OP: SQUAD", OnSquadClicked, "Who controls which soldier (the host changes it)");
 		Menu.AddItem('X2TC_CoopNextButton', "CO-OP: NEXT SOLDIER", OnNextSoldierClicked, "Select your next soldier that can act (Tab works too)");
-		Menu.AddItem('X2TC_CoopFixesButton', "CO-OP: FIXES", OnFixesClicked, "Co-op fixes on this PC; turn one off only if it misbehaves");
+		Menu.AddItem('X2TC_CoopFixesButton', "CO-OP: EXPERIMENTAL FIXES", OnFixesClicked, "For troubleshooting only: switch co-op fixes off on this PC if one misbehaves");
 		Menu.AddItem('X2TC_CoopLeaveButton', "CO-OP: LEAVE" @ VersionTag(), OnLeaveClicked, "Leave the mission; the host plays on alone");
 		`log("Coop: Co-op menu (SQUAD, NEXT SOLDIER, FIXES, LEAVE) and END TURN (READY) added to the guest's tactical HUD", , 'X2TC');
 		class'X2TC_CoopFixes'.static.LogState("guest's tactical HUD");
@@ -195,7 +195,7 @@ function AddReleaseHUD(UIScreen Screen, X2TC_CoopSession GuestSession)
 	Menu.AddItem('X2TC_CoopHostButton', "CO-OP: HOST BY IP" @ VersionTag(), OnHostClicked, "Host on your network, share your IPv4 address to let others join.");
 	Menu.AddItem('X2TC_CoopSquadButton', "CO-OP: SQUAD", OnSquadClicked, "Give soldiers to the partner or take them back");
 	Menu.AddItem('X2TC_CoopHostEndTurn', "CO-OP: END TURN", OnHostEndTurnClicked, "End XCOM's turn (asks first while the partner's soldiers can act)");
-	Menu.AddItem('X2TC_CoopFixesButton', "CO-OP: FIXES", OnFixesClicked, "Co-op fixes on this PC; turn one off only if it misbehaves");
+	Menu.AddItem('X2TC_CoopFixesButton', "CO-OP: EXPERIMENTAL FIXES", OnFixesClicked, "For troubleshooting only: switch co-op fixes off on this PC if one misbehaves");
 	Menu.SetItemVisible('X2TC_CoopSquadButton', bHosting);
 	Menu.SetItemVisible('X2TC_CoopHostEndTurn', bHosting);
 	`log("Coop: Co-op menu (HOST (STEAM), HOST BY IP, FIXES) added to the tactical HUD (tutorial mission=" $ IsTutorialMission() $ ", hosting=" $ bHosting $ ")", , 'X2TC');

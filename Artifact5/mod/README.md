@@ -5,7 +5,7 @@ Source of the X2TacticalCoop mod, built with VS Code and X2ModBuildCommon
 
 Only our own code lives here, plus X2ModBuildCommon (MIT, with its
 LICENSE) in `.scripts/X2ModBuildCommon/`. No files copied from the game or
-the SDK (see CLAUDE.md, "Legal and community limits").
+the SDK.
 
 ## Layout
 ```
@@ -72,5 +72,5 @@ Chosen. Leave `-allowConsole` off.
    `*** SUCCESS! ... ***` and `X2TacticalCoop ready to run.`
 
 The build writes into the SDK (`Development\Src`, `XComGame\Script`,
-`XComGame\Mods\X2TacticalCoop`) and the game (`XComGame\Mods\X2TacticalCoop`),
-as CLAUDE.md allows for builds Kc runs.
+`XComGame\Mods\X2TacticalCoop`) and the game (`XComGame\Mods\X2TacticalCoop`);
+that's the build's normal output.

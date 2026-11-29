@@ -29,18 +29,21 @@ first time.
 9. When the partner has joined, open the Co-op icon again and use
    **CO-OP: SQUAD** to give them soldiers. The assignment is remembered
    for the next mission.
-10. **CO-OP: END TURN** (or the game's own End Turn) ends XCOM's turn; it
-    asks first while the partner's soldiers can still act.
+10. **CO-OP: END TURN** (or Backspace / End) ends XCOM's turn; it asks
+    first while the partner's soldiers can still act. The game's own End
+    Turn button is greyed out until the partner is done.
 
 ## Partner
-11. Start the game. The main menu's bottom row shows **CO-OP (v1.0.0)**
-    left of MULTIPLAYER. The version must match the host's.
+11. Start the game. The main menu's bottom row shows **CO-OP** with the
+    mod's version, e.g. **CO-OP (v1.0.1)**. The version must match the
+    host's.
 12. Stay on the main menu and accept the host's Steam invite (the Steam
     notification, or Shift+Tab, then the chat). The mission loads by
     itself; your screen catches up with the host's. **Start the game
     before accepting**: an invite accepted while the game is closed doesn't
-    work. If the game's own multiplayer lobby opens instead, go back and
-    click **CO-OP**, then **JOIN (STEAM)**, and accept again.
+    work. If the game's own multiplayer lobby opens instead, restart the
+    game (leaving that lobby can land on an empty main menu), then accept
+    the invite again from the main menu.
 13. If a message names a **version** or **mod/DLC difference**, fix that and
     join again.
 

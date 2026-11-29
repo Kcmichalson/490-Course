@@ -7758,3 +7758,53 @@ followed until the partner joined.
     and the syntax check couldn't catch it.
   - **How It Was Verified:** the compiler's error line, the edit, the
     syntax check and a grep. Kc's rebuild is the real check.
+
+### 2026-11-29 — Session 8 (continued): 0.9.12 run read (no code)
+- **Test:** 0.9.12 on both PCs (version lines, ping 0.9.12/0.9.12), build
+  8270065. PC host, laptop partner, direct IP. Logs:
+  local/m4-logs/m4-0912-pc-1.log and m4-0912-laptop-1.log. Kc built after
+  the compile fix, so it compiles (test-backed).
+- **Kc's report:**
+  - The PC's failed tower hack: the laptop's copy closed at once and
+    didn't show the penalty (fine for Kc).
+  - The laptop hacked a MEC (2:08 AM); the PC hacked another. The
+    laptop's copy closed when the PC's hack succeeded (fine).
+  - The next turn, the host controlled both MECs. Kc wants the hacker to
+    own it, after 1.0. The MECs aren't on the squad screen.
+  - The partner's Ranger melee goes to the nearest tile, not the tile
+    picked while aiming.
+  - The laptop can fire before its move finishes. A short hang, then it
+    works; no fix needed.
+- **Found (test-backed unless marked):**
+  - **The hacked-MEC fix works,** for both players' hacks:
+    - pc 324.29 s: "unit 62 (AdvMEC_M2) ... joined the group of its
+      controller (unit 28), group 60 of team eTeam_XCom". Unit 28 is P2
+      (pc 167.86 s).
+    - pc 454.30 s: unit 65 (AdvMEC_M1) joined group 60 via unit 31, which
+      is P1 (pc 151.56 s).
+
+    So the PC's own hacks were stranded too; my earlier guess that they
+    weren't was wrong. Kc then controlled both MECs on the next turn.
+  - **Hacked units on the squad screen:** by design only soldiers are
+    listed (X2TC_CoopOwnership.IsOwnableSoldier), and non-soldier XCOM
+    units are the host's (IsHostOnlyUnit). Giving a hacked unit to its
+    hacker is after 1.0, per Kc.
+  - **Ranger melee tile (cause found):**
+    - The partner sends SwordSlice as ability, target and one target
+      location (laptop 260.16 and 514.36 s, "1 locations").
+    - The host replays it with `ActivateAbility(Action, TargetIndex,
+      PendingAbilityLocations)` (X2TC_CoopSession L4263), with no
+      `PathTiles` (XComGameStateContext_Ability.uc L1302-1307).
+    - With no path, the game picks its own attack tile, the nearest one.
+    - A fix would send the aiming path's tiles with the ability and pass
+      them as `PathTiles`. That changes the message format, so it's
+      proposed for after 1.0.
+- **Changed:** nothing.
+- **Session 8 prompt log (continued):**
+  - **Prompt:** "Testing now" [Kc's 0.9.12 report above] "Logs attached."
+    - **Provided:** the findings above.
+  - **Misreads / rule breaks:** my guess that the PC's own hacks weren't
+    affected was wrong. The 0.9.12 fix covered them anyway.
+  - **How It Was Verified:** greps of both m4-0912 logs at the times
+    cited; reads of X2TC_CoopSession L4225-4269 and
+    XComGameStateContext_Ability.uc L1302-1310.

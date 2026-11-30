@@ -7,7 +7,7 @@
 //  concealed friendly units (X2Action_CameraFollowUnit.uc L47-61). On the guest, the
 //  network connection probably makes IsMultiPlayerGame() true (a guess; X2TC_CoopSession
 //  logs the value at HOST and JOIN). While a co-op session is active and the fix switch
-//  "Partner's camera follows moves" is on, the override skips that multiplayer branch
+//  "Camera: follow moves (override)" is on, the override skips that multiplayer branch
 //  and follows the unit as in single-player. Otherwise (normal single-player, the
 //  tutorial, multiplayer matches, the switch off) it returns exactly what the stock
 //  function returns.

@@ -13,8 +13,7 @@
 //  tactical ability template that lacks it, and removes it again when the session ends,
 //  so a real multiplayer match afterwards sees the stock templates. Uses the templates'
 //  own public setters (X2DataTemplate.AddTemplateAvailablility / RemoveTemplateAvailablility,
-//  SDK L56-77; the spelling is the game's). Fix switch: "Single-player rules while
-//  connected" (with the pause menu, X2TC_CoopPauseListener).
+//  SDK L56-77; the spelling is the game's). Fix switch: "Rules: single-player rules while connected" (with the pause menu, X2TC_CoopPauseListener).
 //  The list of changed templates is a config array that is never saved (run-time
 //  "default." assignments compile only on config variables).
 //
@@ -101,6 +100,7 @@ static function EndSession()
 			}
 		}
 	}
+	Empty.Length = 0; // set before use (quiets the "used before assigned" warning)
 	default.AddedMultiplayerArea = Empty;
 	`log("Coop SP rules: multiplayer area removed again from" @ Count @ "ability templates (session ended)", , 'X2TC');
 }

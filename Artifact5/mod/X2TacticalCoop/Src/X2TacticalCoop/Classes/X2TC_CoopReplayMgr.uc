@@ -59,16 +59,8 @@ var int TurnScanFrame;   // last frame checked for player-turn starts
 var bool bBehind;        // stepping toward the newest frame
 var bool bGuestInputOn;  // the guest's input is on (XCOM's turn, caught up)
 var bool bInputPhase;    // XCOM's turn: tutorial mode on (the ruleset stays in PerformingReplay)
-var string LastMoveChecks; // diagnostics: the last logged move-guard values
 var string LastAbilityKey; // the last ability capture (template, source, target)
 var bool bPawnForceLogged; // the "pathing pawn shown" line, once per input-on
-// Competing fixes for normal moves, each switched on screen by a guest button
-// (X2TC_CoopListener), so one test run can try them all. A: refresh the reachable-tiles
-// cache; B: history current index -1 while the input is on; C: world sync on each
-// refresh.
-var bool bFixCache;
-var bool bFixHistoryIndex;
-var bool bFixWorldSync;
 var float LastStateLogTime; // the 0.5 s move-state line
 var int LastRefreshUnitID;  // the unit, frame and input state of the last pathing refresh
 var int LastRefreshFrame;
@@ -87,6 +79,19 @@ var string LastHackAvailability;    // the last logged hack-ability line
 var int ObjectChecks;               // map-object checks so far (X2TC_CoopObjectLink)
 
 const MISSION_END_WAIT_SECONDS = 8.0; // longest wait for the visualizer after the end frame
+
+// The co-op follower in this mission (the partner's replay manager), or none.
+static function X2TC_CoopReplayMgr FindFollower()
+{
+	local XComTacticalGRI TacticalGRI;
+
+	TacticalGRI = XComTacticalGRI(class'WorldInfo'.static.GetWorldInfo().GRI);
+	if (TacticalGRI == none)
+	{
+		return none;
+	}
+	return X2TC_CoopReplayMgr(TacticalGRI.ReplayMgr);
+}
 
 simulated event StartReplay(int SessionStartStateIndex)
 {
@@ -150,9 +155,9 @@ function bool NextFramesHaveEvac()
 		{
 			continue;
 		}
-		// 0.9.10: in capitals. Names print in the case the game first used ("EVAC";
-		// 0.9.9 run, laptop-2 1176.83), and InStr is case-sensitive, so "Evac" never
-		// matched and the tutorial's movie still played.
+		// 0.9.10: in capitals. Names print in the case the game first used ("EVAC"), and
+		// InStr is case-sensitive, so "Evac" never matched and the tutorial's movie still
+		// played.
 		AbilityName = Caps(string(AbilityContext.InputContext.AbilityTemplateName));
 		if (InStr(AbilityName, "EVAC") != -1 && AbilityName != "PLACEEVACZONE")
 		{
@@ -239,7 +244,7 @@ state WaitForPlayerInput
 			// visualizer is idle, build every pending frame in one step (bStepAll,
 			// XComReplayMgr.StepReplayForward L104, L139), as live play builds the AI's
 			// frames together, so parallel visuals can merge. That this is the main cause is
-			// a guess. Fix switch: "Partner: faster enemy turns".
+			// a guess. Fix switch: "Partner screen: faster enemy turns".
 			if (!IsXComTurn() && !class'XComGameStateVisualizationMgr'.static.VisualizerBusy()
 				&& class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_STEP_ALL))
 			{
@@ -330,18 +335,7 @@ function UpdateGuestInput()
 	{
 		KeepPathingVisible(TacticalController);
 		SkipUnitWithoutActions(TacticalController);
-		if (bFixCache)
-		{
-			RefreshPathingIfNeeded(TacticalController);
-		}
-		if (bFixHistoryIndex && !bBehind && `XCOMHISTORY.GetCurrentHistoryIndex() != -1)
-		{
-			// Fix B (on-screen toggle): the replay keeps the history's "current index" on its
-			// frame (XComReplayMgr.StartReplay; StepReplayForward); a normal game runs at -1
-			// (the newest frame). Natives that read "current" state may behave differently.
-			if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: fix B: history current index" @ `XCOMHISTORY.GetCurrentHistoryIndex() @ "-> -1", , 'X2TC');
-			`XCOMHISTORY.SetCurrentHistoryIndex(-1);
-		}
+		RefreshPathingIfNeeded(TacticalController);
 		LogMoveState(TacticalController);
 	}
 
@@ -371,6 +365,10 @@ function LogHackAvailability(XComTacticalController TacticalController)
 	local string Line, TemplateText;
 	local int i;
 
+	if (!class'X2TC_CoopFixes'.static.Verbose())
+	{
+		return; // 1.0.1: logging only
+	}
 	Rules = `TACTICALRULES;
 	if (Rules == none || TacticalController.GetActiveUnitStateRef().ObjectID <= 0
 		|| !Rules.GetGameRulesCache_Unit(TacticalController.GetActiveUnitStateRef(), UnitCache))
@@ -405,7 +403,7 @@ function LogHackAvailability(XComTacticalController TacticalController)
 // follower never enters. Its only script readers are those two lines (L1910-1911); any
 // native reader is unknown, so changes are logged. On while the guest's input is on and
 // its selected soldier can act (the conditions under which the game shows them itself,
-// L1893-1903); off otherwise. Fix switch: "Partner's move range and cover icons".
+// L1893-1903); off otherwise. Fix switch: "Partner screen: move range and cover icons".
 function UpdateTutorialControls(XComTacticalController TacticalController)
 {
 	local XComGameState_Unit ActiveUnitState;
@@ -546,68 +544,6 @@ function TellSessionInputPhase(bool bBegins)
 	}
 }
 
-// Diagnostics: the guards a clicked move passes before it is submitted
-// (XComTacticalInput.ClickToPath L3047-3095: the visualizer must not block ability
-// activation; XComTacticalController.PerformPath L1093-1110: the unit not already
-// moving, a tutorial manager in WaitForPlayerInput, a path of 2+ tiles). Logs a line
-// whenever any of them changes while the guest's input is on.
-function LogMoveChecks(XComTacticalController TacticalController)
-{
-	local string Checks;
-	local bool bMoving;
-	local XComGameState_Unit ActiveUnitState;
-	local XGUnit ActiveUnitVisualizer;
-
-	// (The controller's m_kActiveUnit is protected; go through the unit's state.)
-	ActiveUnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TacticalController.GetActiveUnitStateRef().ObjectID));
-	if (ActiveUnitState != none)
-	{
-		ActiveUnitVisualizer = XGUnit(ActiveUnitState.GetVisualizer());
-	}
-	if (ActiveUnitVisualizer != none)
-	{
-		bMoving = ActiveUnitVisualizer.m_bIsMoving;
-	}
-	Checks = "visualizer blocks abilities=" $ `XCOMVISUALIZATIONMGR.VisualizerBlockingAbilityActivation()
-		@ "unit moving=" $ bMoving
-		@ "tutorial state WaitForPlayerInput=" $ IsInState('WaitForPlayerInput')
-		@ "path of 2+ tiles=" $ (TacticalController.m_kPathingPawn != none && TacticalController.m_kPathingPawn.PathTiles.Length > 1)
-		@ "input state=" $ TacticalController.GetInputState()
-		@ "active unit=" $ TacticalController.GetActiveUnitStateRef().ObjectID;
-	// The pathing pawn's own view ("path of 2+ tiles" was never true and no path line
-	// showed). Its Tick leaves the path empty when it is hidden or has no
-	// active unit, and otherwise aims at the closest reachable tile to the cursor
-	// (XComPathingPawn.uc L846-1040).
-	Checks @= PathingPawnText(TacticalController, ActiveUnitState);
-	if (Checks != LastMoveChecks)
-	{
-		LastMoveChecks = Checks;
-		if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: move check:" @ Checks, , 'X2TC');
-		if (`XCOMVISUALIZATIONMGR.VisualizerBlockingAbilityActivation())
-		{
-			// The game's own explanation of what blocks (its debug flag).
-			`XCOMVISUALIZATIONMGR.VisualizerBlockingAbilityActivation(true);
-		}
-	}
-}
-
-// Switches fix A, B or C (the guest's FIX buttons); returns the new setting.
-// Forces a pathing refresh at the next tick so the change shows at once.
-function bool ToggleFix(name Fix)
-{
-	local bool bNow;
-
-	switch (Fix)
-	{
-		case 'A': bFixCache = !bFixCache; bNow = bFixCache; break;
-		case 'B': bFixHistoryIndex = !bFixHistoryIndex; bNow = bFixHistoryIndex; break;
-		case 'C': bFixWorldSync = !bFixWorldSync; bNow = bFixWorldSync; break;
-	}
-	LastRefreshUnitID = -1;
-	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: fix" @ Fix @ "now" @ (bNow ? "ON" : "OFF") @ "(A cache=" $ bFixCache @ "B history -1=" $ bFixHistoryIndex @ "C world sync=" $ bFixWorldSync $ ")", , 'X2TC');
-	return bNow;
-}
-
 // The whole move-mode state every 0.5 s while the guest's input is on (replaces the
 // change-only "move check" lines). Each condition on the way from the cursor to a
 // submitted move is in it.
@@ -621,9 +557,9 @@ function LogMoveState(XComTacticalController TacticalController)
 	local float MaxCost;
 	local string Line;
 
-	if (WorldInfo.RealTimeSeconds - LastStateLogTime < 0.5)
+	if (!class'X2TC_CoopFixes'.static.Verbose() || WorldInfo.RealTimeSeconds - LastStateLogTime < 0.5)
 	{
-		return;
+		return; // 1.0.1: logging only
 	}
 	LastStateLogTime = WorldInfo.RealTimeSeconds;
 
@@ -663,7 +599,6 @@ function LogMoveState(XComTacticalController TacticalController)
 		@ "visualizer busy=" $ class'XComGameStateVisualizationMgr'.static.VisualizerBusy()
 		@ "blocks abilities=" $ `XCOMVISUALIZATIONMGR.VisualizerBlockingAbilityActivation()
 		@ "tutorial state=" $ IsInState('WaitForPlayerInput')
-		@ "fixes A=" $ bFixCache @ "B=" $ bFixHistoryIndex @ "C=" $ bFixWorldSync
 		@ "tutorial controls=" $ bIsTutorialAllowingControls;
 	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: move state:" @ Line, , 'X2TC');
 }
@@ -768,14 +703,6 @@ function RefreshPathing(XComTacticalController TacticalController, string Reason
 	{
 		return;
 	}
-	if (bFixWorldSync)
-	{
-		// Fix C (on-screen toggle): sync the world's visualizers and tile data to the history
-		// (XComWorldData.SyncVisualizers L754), as stock multiplayer's follower once did
-		// on receiving a history (commented out in XComMPReplayMgr.uc L80-82).
-		`XWORLD.SyncVisualizers();
-		Reason $= ", world synced";
-	}
 	UnitVisualizer.m_kReachableTilesCache.SetCacheUnit(UnitState);
 	UnitVisualizer.m_kReachableTilesCache.ForceCacheUpdate();
 	UnitVisualizer.m_kReachableTilesCache.UpdateTileCacheIfNeeded();
@@ -857,39 +784,13 @@ function bool GuestHasSoldierThatCanAct()
 	return false;
 }
 
-// "pawn hidden=... state=... dest=X,Y,Z unit tile=X,Y,Z cursor tile=X,Y,Z" for the
-// diagnostics. The destination equal to the unit's own tile while the cursor is
-// elsewhere would mean no reachable tiles were found.
-function string PathingPawnText(XComTacticalController TacticalController, XComGameState_Unit ActiveUnitState)
-{
-	local XComPathingPawn PathingPawn;
-	local TTile CursorTile, UnitTile;
-	local vector CursorLocation;
-
-	PathingPawn = TacticalController.m_kPathingPawn;
-	if (PathingPawn == none)
-	{
-		return "pawn=none";
-	}
-	if (ActiveUnitState != none)
-	{
-		UnitTile = ActiveUnitState.TileLocation;
-	}
-	CursorLocation = `CURSOR.Location;
-	CursorTile = `XWORLD.GetTileCoordinatesFromPosition(CursorLocation);
-	return "pawn hidden=" $ PathingPawn.bHidden @ "state=" $ PathingPawn.GetStateName()
-		@ "replay screen in stack=" $ (TacticalController.Pres != none && TacticalController.Pres.ScreenStack != none && TacticalController.Pres.ScreenStack.IsInStack(class'UIReplay'))
-		@ "dest=" $ TileText(PathingPawn.LastDestinationTile) @ "unit tile=" $ TileText(UnitTile)
-		@ "cursor tile=" $ TileText(CursorTile);
-}
-
 static function string TileText(TTile Tile)
 {
 	return Tile.X $ "," $ Tile.Y $ "," $ Tile.Z;
 }
 
 // Fallback for moves: the tile under the 3D cursor, sent as a one-tile move; the
-// host builds the path itself (X2TC_CoopSession). For the guest's MOVE TO CURSOR button.
+// host builds the path itself (X2TC_CoopSession). For the guest's M key (X2TC_CoopInput).
 function MoveActiveUnitToCursor()
 {
 	local XComTacticalController TacticalController;
@@ -986,8 +887,7 @@ function RefreshTargets(string Why)
 // A path to the cursor showed while a soldier moved. Leaving the move input state for the replay's state keeps the path, both range borders and the cover
 // icons up (XComTacticalInput ActiveUnit_Moving.EndState: no SetPathingUIVisible(false)
 // when the next state is InReplayPlayback; Highlander L1840-1850). Hide them the way
-// SetPathingUIVisible does (Highlander L1866-1893, all public calls). Fix switch: "Partner
-// hides path preview while moving".
+// SetPathingUIVisible does (Highlander L1866-1893, all public calls). Fix switch: "Partner screen: hide the path while moving".
 function HidePathingUI(XComTacticalController TacticalController)
 {
 	local XComWorldData WorldData;
@@ -1019,8 +919,7 @@ function HidePathingUI(XComTacticalController TacticalController)
 // shows the tutorial shine when IsNextAbility says yes (UITacticalHUD_Ability.RefreshShine
 // and ShouldShowShine, Highlander L307-337), and this follower must answer yes (other
 // code hides abilities otherwise, e.g. ThrowGrenade). Hide the shine on every icon that
-// shows it, during the input phase and once when it ends. Fix switch: "Partner: no glow
-// on ability icons".
+// shows it, during the input phase and once when it ends. Fix switch: "Partner screen: no glow on ability icons".
 function HideAbilityShine()
 {
 	local UITacticalHUD HUD;
@@ -1057,8 +956,7 @@ function int SelectGuestUnit(XComTacticalController TacticalController, int Dire
 
 	// A soldier bound by a Viper could be selected but not used, so skip soldiers that
 	// can't act (X2TC_CoopOwnership.UnitCanAct: no action points, or the
-	// ruleset's unit cache says no actions). Fix switch: "Partner skips soldiers that
-	// can't act".
+	// ruleset's unit cache says no actions). Fix switch: "Partner: Tab skips soldiers that can't act".
 	bSkipSpent = class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_BOUND_SKIP);
 
 	// Only the soldiers the guest may control.
@@ -1236,7 +1134,7 @@ function bool SendHackChoiceIfHack(XComGameStateContext_Ability AbilityContext, 
 	TemplateName = AbilityContext.InputContext.AbilityTemplateName;
 	// The guest once picked and rolled on the host's hack, so a choice from the host's hack
 	// (watched here) is never sent. True: nothing is applied here either.
-	// Switch "Hacks: watcher can't click".
+	// Switch "Hacks: the watcher can't click".
 	if (class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_HACK_NO_CLICK)
 		&& class'X2TC_CoopOwnership'.static.GetOwner(HackScreen.UnitState) != class'X2TC_CoopOwnership'.const.OWNER_GUEST
 		&& ((HackScreen.FinalizeHackAbility != none && TemplateName == HackScreen.FinalizeHackAbility.GetMyTemplateName())
@@ -1343,8 +1241,5 @@ defaultproperties
 	bInReplay=false
 	// Off until the XCOM input phase (on from the start, it played the tutorial intro).
 	bInTutorial=false
-	bFixCache=true
-	bFixHistoryIndex=false
-	bFixWorldSync=false
 	MissionEndFrameSeen=-1
 }

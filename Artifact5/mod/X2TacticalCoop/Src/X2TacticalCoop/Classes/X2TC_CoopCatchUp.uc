@@ -40,7 +40,7 @@ var config bool bZipSetByCoop;  // fast mode is on because of this class
 var config float ZipStartTime;  // WorldInfo.RealTimeSeconds when it was turned on
 var config int ZipTimesOn;      // this launch, for the log
 
-// From X2TC_CoopLagLog.Sample (partner, about twice a second). BehindMs < 0: unknown.
+// From X2TC_CoopLagLog.Sample (partner, 4 times a second and after each update). BehindMs < 0: unknown.
 static function Update(int BehindMs, string OldestAction)
 {
 	class'X2TC_CoopSkipAhead'.static.Maybe(BehindMs); // 0.9.6

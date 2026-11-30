@@ -1,10 +1,9 @@
 //---------------------------------------------------------------------------------------
 //  X2TacticalCoop: X2TC_CoopPacer
 //
-//  What it changes (0.9.1, plans/m4-plan.md "0.9.1: pacing the outgoing queue"): every
-//  M4 Steam message of about 1150 bunches or more never arrived and the connection
-//  died (the 0.9.0 campaign join: 1242 bunches). Guess: the limit is how much is
-//  queued at once. The host keeps at most WINDOW unsent bunches in the network
+//  What it changes (0.9.1): every Steam message of about 1150 bunches or more never
+//  arrived and the connection died (a campaign join of 1242 bunches did). Guess: the
+//  limit is how much is queued at once. The host keeps at most WINDOW unsent bunches in the network
 //  manager's outgoing queue; the rest wait here, in order, and are fed in as the
 //  queue drains (from the host's fast-send timer). Host only.
 //
@@ -49,22 +48,7 @@ function HoldAfterSend(XComGameStateNetworkManager NetworkMgr, int FirstNew)
 	}
 	HeldTotal += NetworkMgr.OutGameData.Length - KeepUntil;
 	NetworkMgr.OutGameData.Remove(KeepUntil, NetworkMgr.OutGameData.Length - KeepUntil);
-	`log("Coop pacer: holding" @ Held.Length @ "bunches (queue kept at" @ NetworkMgr.OutGameData.Length $ ")", , 'X2TC');
-}
-
-// Unsent bunches already queued before index FirstNew.
-function int CountBefore(XComGameStateNetworkManager NetworkMgr, int FirstNew)
-{
-	local int i, Count;
-
-	for (i = 0; i < FirstNew && i < NetworkMgr.OutGameData.Length; i++)
-	{
-		if (NetworkMgr.OutGameData[i].PendingState == ePDS_NotHandled)
-		{
-			Count++;
-		}
-	}
-	return Count;
+	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop pacer: holding" @ Held.Length @ "bunches (queue kept at" @ NetworkMgr.OutGameData.Length $ ")", , 'X2TC');
 }
 
 // Host, from the fast-send timer: top the queue back up to the window.
@@ -77,7 +61,7 @@ function Feed(XComGameStateNetworkManager NetworkMgr)
 		return;
 	}
 	// 0.9.3: by time, not by state. The game marks queued bunches as handled at once
-	// (0.9.2 run: 600 fed right after the hold), so the state can't pace.
+	// (600 were fed right after a hold), so the state can't pace.
 	Unsent = 0;
 	while (Unsent < FEED_PER_TICK && Held.Length > 0)
 	{
@@ -92,7 +76,7 @@ function Feed(XComGameStateNetworkManager NetworkMgr)
 	}
 	if (Held.Length == 0)
 	{
-		`log("Coop pacer: all" @ HeldTotal @ "held bunches queued after" @ (class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - HoldStartTime) $ "s", , 'X2TC');
+		if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop pacer: all" @ HeldTotal @ "held bunches queued after" @ (class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - HoldStartTime) $ "s", , 'X2TC');
 	}
 }
 
@@ -104,10 +88,4 @@ function DropHeld(string Why)
 		`log("Coop pacer: dropped" @ Held.Length @ "held bunches (" $ Why $ ")", , 'X2TC');
 		Held.Length = 0;
 	}
-}
-
-// Anything held (for the session's logs and checks).
-function bool IsHolding()
-{
-	return Held.Length > 0;
 }

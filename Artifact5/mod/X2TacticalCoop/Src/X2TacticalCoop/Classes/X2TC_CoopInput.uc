@@ -1,8 +1,8 @@
 //---------------------------------------------------------------------------------------
 //  X2TacticalCoop: X2TC_CoopInput
 //
-//  What it changes: the co-op keys and clicks. Two of them let the guest move soldiers
-//  without dragging the mouse across the map to the MOVE TO CURSOR button:
+//  What it changes: the co-op keys and clicks. Two of them are the guest's fallback
+//  moves, sent as a destination only:
 //    - the M key: move the selected soldier to the tile under the 3D cursor;
 //    - a right-click on the map, only while the game's own path is empty (when the
 //      normal path works, right-click is left to the game).
@@ -72,7 +72,6 @@ static function Install()
 function bool HandleKey(int ControllerId, name Key, EInputEvent EventType, optional float AmountDepressed = 1.f, optional bool bGamepad)
 {
 	local X2TC_CoopReplayMgr Follower;
-	local XComTacticalGRI TacticalGRI;
 	local XComTacticalController TacticalController;
 	local X2TC_CoopSession Session;
 	local int Direction;
@@ -102,11 +101,7 @@ function bool HandleKey(int ControllerId, name Key, EInputEvent EventType, optio
 		// the guest too (its END TURN button's path); otherwise they do nothing there.
 		if (Session != none && Session.RoleName() == "guest")
 		{
-			TacticalGRI = XComTacticalGRI(class'WorldInfo'.static.GetWorldInfo().GRI);
-			if (TacticalGRI != none)
-			{
-				Follower = X2TC_CoopReplayMgr(TacticalGRI.ReplayMgr);
-			}
+			Follower = class'X2TC_CoopReplayMgr'.static.FindFollower();
 			if (Follower == none || !Follower.bInputPhase || !Session.bPartnerMayEndTurn || IsDialogShowing())
 			{
 				return false;
@@ -133,11 +128,7 @@ function bool HandleKey(int ControllerId, name Key, EInputEvent EventType, optio
 		return true;
 	}
 
-	TacticalGRI = XComTacticalGRI(class'WorldInfo'.static.GetWorldInfo().GRI);
-	if (TacticalGRI != none)
-	{
-		Follower = X2TC_CoopReplayMgr(TacticalGRI.ReplayMgr);
-	}
+	Follower = class'X2TC_CoopReplayMgr'.static.FindFollower();
 
 	// Guest: Tab selects the next of the guest's soldiers, as in normal play (the game's
 	// own cycling is off with a tutorial-style replay manager, XComTacticalController.uc
@@ -181,14 +172,10 @@ function bool HandleKey(int ControllerId, name Key, EInputEvent EventType, optio
 	// (XComTacticalInput ActiveUnit_Moving Key_F/Key_C, XCom3DCursor.uc L355-364). The
 	// wheel is lost somewhere before that on the guest (cause not found in source). While
 	// the guest's input is on, step the floor here. The first few wheel events are logged
-	// either way. Fix switch: "Partner: mouse wheel changes floors".
+	// either way. Fix switch: "Partner screen: mouse wheel changes floors".
 	if (Key == 'MouseScrollUp' || Key == 'MouseScrollDown')
 	{
-		TacticalGRI = XComTacticalGRI(class'WorldInfo'.static.GetWorldInfo().GRI);
-		if (TacticalGRI != none)
-		{
-			Follower = X2TC_CoopReplayMgr(TacticalGRI.ReplayMgr);
-		}
+		Follower = class'X2TC_CoopReplayMgr'.static.FindFollower();
 		if (Follower == none)
 		{
 			return false; // the host's own game handles its wheel
@@ -225,7 +212,7 @@ function bool HandleKey(int ControllerId, name Key, EInputEvent EventType, optio
 	// HUD is up). Our guess is that the guest's player sits in 'EndingTurn' while it has
 	// nothing to do; GuestOpenPauseMenu logs it. While the guest's input is off, Escape opens
 	// the pause menu here, past the gameplay block and with saving off (only the host saves).
-	// The pause listener then pauses only this PC. Fix switch: "Partner: pause while waiting".
+	// The pause listener then pauses only this PC. Fix switch: "Partner screen: pause while waiting".
 	if (Key == 'Escape' && Follower != none && !Follower.bGuestInputOn)
 	{
 		return EventType == IE_Released && GuestOpenPauseMenu();

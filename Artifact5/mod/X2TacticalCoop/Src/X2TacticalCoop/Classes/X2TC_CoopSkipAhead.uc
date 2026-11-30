@@ -1,15 +1,16 @@
 //---------------------------------------------------------------------------------------
 //  X2TacticalCoop: X2TC_CoopSkipAhead
 //
-//  What it changes (0.9.6, plans/m4-plan.md "0.9.6: skip ahead"): when the partner's
-//  screen is more than 10 s behind (0.9.3 run: up to 56 s, and units shown where they
-//  stood turns ago), the partner jumps its replay to the newest frame with the game's
+//  What it changes (0.9.6): when the partner's screen is more than 10 s behind (it
+//  fell up to 56 s behind, with units shown where they stood turns ago), the partner
+//  jumps its replay to the newest frame with the game's
 //  own replay jump, which syncs every unit's visuals to the game state, rebuilds the
 //  frame and updates the fog. Frames with a Chosen arriving or a dynamic narrative
 //  (taunt) stop the jump just before them, so those still play (0.9.9: so do frames where an
 //  XCOM soldier is killed, bleeds out or is knocked out). Not within 10 s of the
 //  partner's own order, at most once per 20 s. Switch: "Partner screen: skip ahead when
-//  far behind". Partner only; called once a second from X2TC_CoopCatchUp.Update.
+//  far behind". Partner only; checked at each lag sample (4 times a second) from
+//  X2TC_CoopCatchUp.Update.
 //
 //  Relies on (paths in Development\SrcOrig):
 //    XComGame\Classes\XComReplayMgr.uc   (JumpReplayToFrame L282-309)
@@ -57,13 +58,13 @@ static function Maybe(int BehindMs)
 		return;
 	}
 	// 0.9.6b: never while a hack screen is open: the jump passed the host's hack result
-	// frame, so the partner's held hack screen never closed (0.9.6 run, frames 49040-49045).
+	// frame, so the partner's held hack screen never closed.
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	if (PC != none && PC.Pres != none && PC.Pres.ScreenStack != none && PC.Pres.ScreenStack.GetScreen(class'UIHackingScreen') != none)
 	{
 		return;
 	}
-	Replay = X2TC_CoopReplayMgr(XComTacticalGRI(class'WorldInfo'.static.GetWorldInfo().GRI).ReplayMgr);
+	Replay = class'X2TC_CoopReplayMgr'.static.FindFollower();
 	if (Replay == none)
 	{
 		return;
@@ -140,10 +141,10 @@ static function bool IsKeyFrame(XComGameStateHistory History, int Frame, bool bN
 		{
 			return true;
 		}
-		// 0.9.9: an XCOM soldier killed, bleeding out or knocked out here (0.9.8 run: a jump
-		// cut a soldier being shot and killed). Only frames not built yet, as turn starts: in
-		// the 0.9.8 Blacksite run the oldest playing frame stayed at 55955 after every jump,
-		// so a death frame already built after it would have stopped every later skip.
+		// 0.9.9: an XCOM soldier killed, bleeding out or knocked out here (a jump cut a
+		// soldier being shot and killed). Only frames not built yet, as turn starts: the
+		// oldest playing frame can stay put after every jump, so a death frame already
+		// built after it would stop every later skip.
 		if (bNotBuilt && Unit.GetTeam() == eTeam_XCom && IsDown(Unit))
 		{
 			PrevUnit = XComGameState_Unit(History.GetGameStateForObjectID(Unit.ObjectID, , Frame - 1));

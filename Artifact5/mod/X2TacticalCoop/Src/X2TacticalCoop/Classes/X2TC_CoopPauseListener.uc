@@ -7,8 +7,7 @@
 //  SDK L88-91), and co-op makes it report one (X2TC_CoopSPRules). Closing the menu
 //  unpauses as before (UIPauseMenu.OnRemoved calls SetPause(false) unconditionally,
 //  L800-802). Each machine pauses only itself; the other keeps running (a guess what the
-//  connection does during a long pause: it is logged). Fix switch: "Single-player rules
-//  while connected".
+//  connection does during a long pause: it is logged). Fix switch: "Rules: single-player rules while connected".
 //
 //  Relies on (paths in Development\SrcOrig):
 //    XComGame\Classes\UIPauseMenu.uc    (InitScreen L78-91, OnRemoved L800)

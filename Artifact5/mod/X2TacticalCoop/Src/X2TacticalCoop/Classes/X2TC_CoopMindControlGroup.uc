@@ -2,9 +2,9 @@
 //  X2TacticalCoop: X2TC_CoopMindControlGroup
 //
 //  What it changes: a hacked or mind-controlled unit that the game left in its old AI
-//  group (0.9.9 run: a hacked ADVENT MEC stayed in its ADVENT group, so at the alien
-//  turn's start the group gave it action points and the turn waited for the human to
-//  move it). Single player didn't show it (Kc's 0.9.10 test).
+//  group (a hacked ADVENT MEC stayed in its ADVENT group, so at the alien turn's start
+//  the group gave it action points and the turn waited for the human to move it). Seen
+//  in co-op; a single-player test didn't show it.
 //    The game's mind control moves the unit through the first AI player data in the
 //  history, whatever team's it is; when that data's group list misses the unit's group,
 //  the unit is never removed from it nor marked "displaced". The host checks once a second
@@ -12,8 +12,8 @@
 //  it to that group's displaced list (so the game can put it back when the control ends).
 //  If it is the other team's turn, it also clears the unit's action points. One unit per
 //  call, in one change state.
-//    0.9.12: the 0.9.11 run showed the game's add to the hacker's group can fail too (the
-//  MEC was in no XCOM group, so it never got XCOM-turn points). If the unit isn't in a
+//    0.9.12: the game's add to the hacker's group can fail too (the MEC was in no XCOM
+//  group, so it never got XCOM-turn points). If the unit isn't in a
 //  group of its own team, it joins the group holding its controller (the source of its
 //  X2Effect_MindControl effect, XComGameState_Effect ApplyEffectParameters). Host only; the partner gets it in the history. Fix switch:
 //  "Mind control: the unit leaves its old group".
@@ -85,8 +85,8 @@ static function bool FixOne(ETeam TurnTeam)
 					OwnGroup = Groups[k];
 				}
 			}
-			// 0.9.12: not in a group of its own team either (the 0.9.11 run: the game's add
-			// to the hacker's group failed too, so the MEC never got XCOM-turn points).
+			// 0.9.12: not in a group of its own team either (the game's add to the hacker's
+			// group can fail too, and then the MEC never gets XCOM-turn points).
 			// Join the group that holds the unit controlling it.
 			JoinGroup = none;
 			ControllerID = 0;

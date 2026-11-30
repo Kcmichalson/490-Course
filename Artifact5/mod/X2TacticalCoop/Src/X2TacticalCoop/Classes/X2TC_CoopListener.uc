@@ -1,38 +1,25 @@
 //---------------------------------------------------------------------------------------
 //  X2TacticalCoop: X2TC_CoopListener
 //
-//  What it changes: adds the co-op buttons.
-//    - CO-OP: HOST on the tactical HUD of a single-player mission (not in multiplayer
-//      matches): starts the host side of X2TC_CoopSession.
-//    - CO-OP: JOIN on the main menu: opens the game's text box for the host's address
-//      (an IP address or its one-number form), then starts the guest side.
+//  What it changes: adds the co-op controls to the main menu and the tactical HUD.
+//    - Main menu: on the retail menu, X2TC_CoopMenuBar puts one CO-OP button in the
+//      bottom row. On any other main menu screen, two top-right buttons instead:
+//      CO-OP: JOIN (STEAM) (then accept the host's invite) and CO-OP: JOIN BY IP (the
+//      game's text box for the host's address, an IP address or its one-number form).
+//      While a JOIN BY IP connects, its button reads CO-OP: CONNECTING (CANCEL) and a
+//      click cancels it; SetJoinLabel relabels either kind of button.
+//    - Tactical HUD of a single-player mission (not multiplayer matches): the Co-op icon
+//      and its panel (X2TC_CoopMenu), and the status line (a UIText named
+//      X2TC_CoopStatus that X2TC_CoopTurnUI sets). The host's panel has HOST (STEAM),
+//      HOST BY IP and EXPERIMENTAL FIXES; once hosting, SQUAD and END TURN appear and the
+//      other way to host is hidden. HOST is refused in the campaign's tutorial mission
+//      (XComGameReplicationInfo.uc L159-166 spawns XComTutorialMgr there). On the
+//      partner's copy of the host's mission the panel has SQUAD, NEXT SOLDIER,
+//      EXPERIMENTAL FIXES and LEAVE, and END TURN (READY) sits outside it.
+//    - The game's replay screen (UIReplay) on the partner: tells the session it opened,
+//      and closes it once the session's follower (X2TC_CoopReplayMgr) has replaced the
+//      stock replay manager.
 //  Each writes X2TC lines to Launch.log; the address itself is never logged.
-//  On the guest, after it has opened the host's mission, the tactical HUD gets no HOST
-//  button; instead it and the game's replay screen (UIReplay) tell the session they
-//  opened. The replay screen is closed once the session's follower (X2TC_CoopReplayMgr)
-//  has replaced the stock replay manager. The guest's tactical HUD has CO-OP: LEAVE
-//  (X2TC_CoopSession.LeaveAsGuest) where HOST would be.
-//  Both HUDs get CO-OP: END TURN (host: ends the turn, asking first while the partner's
-//  soldiers can act; guest: tells the host it is ready), a status line (a UIText named
-//  X2TC_CoopStatus that X2TC_CoopTurnUI sets), CO-OP: SQUAD, which opens
-//  X2TC_CoopSquadScreen, and CO-OP: FIXES (X2TC_CoopFixesScreen). The host's HUD also has
-//  CO-OP: HOST (STEAM) (then INVITE (STEAM)), and the main menu CO-OP: JOIN (STEAM). HOST
-//  is refused in the campaign's tutorial mission (XComGameReplicationInfo.uc L159-166
-//  spawns XComTutorialMgr there). While a JOIN is connecting, the JOIN button reads
-//  CO-OP: CONNECTING (CANCEL), and a click cancels it (UIScreenStack.GetFirstInstanceOf
-//  L620, UIPanel.GetChildByName L856).
-//  With RELEASE_UI, the main menu shows CO-OP: JOIN (STEAM) first and CO-OP: JOIN BY IP
-//  under it (no MULTIPLAYER button: X2TC_MainMenuListener), and the tactical HUD's column
-//  of CO-OP buttons becomes one Co-op icon with a panel (X2TC_CoopMenu). Visible without
-//  the panel: the status line and, on the partner, END TURN (READY). Before hosting, the
-//  host's panel has HOST (STEAM), HOST BY IP and FIXES; SQUAD and END TURN appear once
-//  hosting. There's no MOVE TO CURSOR on the partner's HUD (M and right-click still work).
-//  On the retail main menu, one CO-OP button in the bottom row replaces the two top-right
-//  JOIN buttons (X2TC_CoopMenuBar); SetJoinLabel relabels it too.
-//
-//  Both are mouse-only buttons at the top right, like the MULTIPLAYER button
-//  (X2TC_MainMenuListener). JOIN sits below the MP TEST buttons' column so the test build
-//  doesn't overlap it.
 //
 //  Relies on (paths in Development\SrcOrig):
 //    XComGame\Classes\UIScreenListener.uc         (ScreenClass, OnInit)
@@ -42,10 +29,12 @@
 //                                                  XComPresentationLayerBase.UIReplayScreen L2253)
 //    XComGame\Classes\XComMPTacticalGame.uc       (extends XComTacticalGame, L5)
 //    XComGame\Classes\UIButton.uc                 (InitButton, SetText L72, DisableButton)
-//    XComGame\Classes\UIPanel.uc                  (AnchorTopRight, SetPosition, DisableNavigation)
+//    XComGame\Classes\UIPanel.uc                  (AnchorTopRight, SetPosition, DisableNavigation,
+//                                                  GetChildByName L856)
 //    XComGame\Classes\UIInputDialogue.uc          (TInputDialogData L26, callbacks L59-61)
 //    XComGame\Classes\XComPresentationLayerBase.uc (UIInputDialog L1609, PlayUISound L2761)
 //    XComGame\Classes\UIText.uc                   (InitText L25, SetWidth L104)
+//    XComGame\Classes\UIScreenStack.uc            (GetFirstInstanceOf L620)
 //---------------------------------------------------------------------------------------
 
 class X2TC_CoopListener extends UIScreenListener dependson(UIInputDialogue);
@@ -56,8 +45,8 @@ const ADDRESS_MAX_CHARS = 40;
 // (X2TC_CoopSession.CancelGuestConnect).
 // a mistyped address needed a restart -- Kc
 const CONNECTING_LABEL = "CO-OP: CONNECTING (CANCEL)";
-// true: the release layout (Co-op icon and panel, "BY IP" names, no MULTIPLAYER);
-// false: the old test column.
+// Only X2TC_MainMenuListener still reads this (true: no MULTIPLAYER button). Both go
+// in 1.0.2; the old test layout it once switched to is gone.
 const RELEASE_UI = true;
 
 event OnInit(UIScreen Screen)
@@ -66,13 +55,13 @@ event OnInit(UIScreen Screen)
 
 	GuestSession = class'X2TC_CoopSession'.static.FindGuestSession();
 
-	if (UIShell(Screen) != none && RELEASE_UI && class'X2TC_CoopMenuBar'.static.AddToMainMenu(Screen))
+	if (UIShell(Screen) != none && class'X2TC_CoopMenuBar'.static.AddToMainMenu(Screen))
 	{
 		// One CO-OP button in the main menu's own row, left of MULTIPLAYER.
 		`log("Coop: CO-OP button attached to the main menu row of" @ string(Screen.Class.Name), , 'X2TC');
 		class'X2TC_CoopSession'.static.LogNetDiagnostics("main menu");
 	}
-	else if (UIShell(Screen) != none && RELEASE_UI)
+	else if (UIShell(Screen) != none)
 	{
 		// Steam first (the main path), then BY IP, and no MULTIPLAYER button. Only where
 		// the row button can't be added (not the retail menu).
@@ -81,63 +70,14 @@ event OnInit(UIScreen Screen)
 		`log("Coop: JOIN (STEAM) and JOIN BY IP buttons added to" @ string(Screen.Class.Name), , 'X2TC');
 		class'X2TC_CoopSession'.static.LogNetDiagnostics("main menu");
 	}
-	else if (UIShell(Screen) != none)
-	{
-		AddButton(Screen, 'X2TC_CoopJoinButton', JoinLabel(GuestSession != none && GuestSession.IsGuestConnecting()), OnJoinClicked, 290);
-		// Join over Steam (accept the host's Steam invite after clicking this).
-		AddButton(Screen, 'X2TC_CoopJoinSteamButton', "CO-OP: JOIN (STEAM)", OnJoinSteamClicked, 340);
-		`log("Coop: JOIN button added to" @ string(Screen.Class.Name), , 'X2TC');
-		class'X2TC_CoopSession'.static.LogNetDiagnostics("main menu");
-	}
 	else if (UIAvengerHUD(Screen) != none)
 	{
 		// Is the engine's multiplayer flag off again back on the Avenger?
 		class'X2TC_CoopSession'.static.LogNetDiagnostics("Avenger");
 	}
-	else if (UITacticalHUD(Screen) != none && IsSinglePlayerTactical(Screen) && RELEASE_UI)
-	{
-		AddReleaseHUD(Screen, GuestSession);
-	}
 	else if (UITacticalHUD(Screen) != none && IsSinglePlayerTactical(Screen))
 	{
-		if (GuestSession != none)
-		{
-			// The guest's copy of the host's mission: no HOST button here.
-			GuestSession.OnGuestMissionScreen("tactical HUD");
-			// The guest's way out, from the start.
-			AddButton(Screen, 'X2TC_CoopLeaveButton', "CO-OP: LEAVE" @ VersionTag(), OnLeaveClicked, 260);
-			// The game's own unit cycling is off with a tutorial-style replay manager
-			// (XComTacticalController.uc L540-544).
-			AddButton(Screen, 'X2TC_CoopNextButton', "CO-OP: NEXT SOLDIER", OnNextSoldierClicked, 310);
-			// Fallback: hover the destination, then click this; the host builds the path.
-			AddButton(Screen, 'X2TC_CoopMoveButton', "CO-OP: MOVE TO CURSOR (M)", OnMoveToCursorClicked, 360);
-			// The guest's END TURN only tells the host it is ready.
-			AddButton(Screen, 'X2TC_CoopGuestEndTurn', "CO-OP: END TURN (READY)", OnGuestEndTurnClicked, 420);
-			// Fixes A-C keep their defaults (A on, B and C off) without buttons.
-			// The co-op squad screen (owners and settings; view only unless allowed).
-			AddButton(Screen, 'X2TC_CoopSquadButton', "CO-OP: SQUAD", OnSquadClicked, 470);
-			// The fix switches and SAFE MODE (this machine only).
-			AddButton(Screen, 'X2TC_CoopFixesButton', "CO-OP: EXPERIMENTAL FIXES", OnFixesClicked, 520);
-			AddStatusText(Screen, 580);
-			`log("Coop: LEAVE, NEXT SOLDIER, MOVE, END TURN, SQUAD and FIXES buttons added to the guest's tactical HUD", , 'X2TC');
-			class'X2TC_CoopFixes'.static.LogState("guest's tactical HUD");
-		}
-		else
-		{
-			AddButton(Screen, 'X2TC_CoopHostButton', "CO-OP: HOST" @ VersionTag(), OnHostClicked, 260);
-			// Ends XCOM's turn, asking first while the partner's soldiers
-			// can act (Backspace does the same once hosting).
-			AddButton(Screen, 'X2TC_CoopHostEndTurn', "CO-OP: END TURN", OnHostEndTurnClicked, 310);
-			// The co-op squad screen: soldier owners and the co-op settings.
-			AddButton(Screen, 'X2TC_CoopSquadButton', "CO-OP: SQUAD", OnSquadClicked, 360);
-			// Host over Steam (private Steam session, then the invite overlay).
-			AddButton(Screen, 'X2TC_CoopHostSteamButton', "CO-OP: HOST (STEAM)", OnHostSteamClicked, 410);
-			// The fix switches and SAFE MODE (this machine only).
-			AddButton(Screen, 'X2TC_CoopFixesButton', "CO-OP: EXPERIMENTAL FIXES", OnFixesClicked, 460);
-			AddStatusText(Screen, 520);
-			`log("Coop: HOST, END TURN and FIXES buttons added to the tactical HUD (tutorial mission=" $ IsTutorialMission() $ ")", , 'X2TC');
-			class'X2TC_CoopSession'.static.LogNetDiagnostics("tactical HUD, before HOST");
-		}
+		AddReleaseHUD(Screen, GuestSession);
 	}
 	else if (UIReplay(Screen) != none)
 	{
@@ -232,7 +172,7 @@ static function string VersionTag()
 // The main-menu JOIN button's label.
 static function string JoinLabel(bool bConnecting)
 {
-	return bConnecting ? CONNECTING_LABEL : (RELEASE_UI ? "CO-OP: JOIN BY IP" : "CO-OP: JOIN") @ VersionTag();
+	return bConnecting ? CONNECTING_LABEL : "CO-OP: JOIN BY IP" @ VersionTag();
 }
 
 // Relabels the main menu's JOIN button, if the main menu is open.
@@ -435,41 +375,16 @@ function OnHostClicked(UIButton Button)
 function OnNextSoldierClicked(UIButton Button)
 {
 	local X2TC_CoopReplayMgr Follower;
-	local XComTacticalGRI TacticalGRI;
 
 	PlayClickSound(Button);
 	class'X2TC_CoopMenu'.static.CloseFor(Button);
-	TacticalGRI = XComTacticalGRI(Button.WorldInfo.GRI);
-	if (TacticalGRI != none)
-	{
-		Follower = X2TC_CoopReplayMgr(TacticalGRI.ReplayMgr);
-	}
+	Follower = class'X2TC_CoopReplayMgr'.static.FindFollower();
 	if (Follower == none)
 	{
 		`log("Coop: NEXT SOLDIER clicked, but no follower", , 'X2TC');
 		return;
 	}
 	Follower.SelectNextGuestUnit();
-}
-
-// Moves the guest's selected soldier to the tile under the 3D cursor.
-function OnMoveToCursorClicked(UIButton Button)
-{
-	local X2TC_CoopReplayMgr Follower;
-	local XComTacticalGRI TacticalGRI;
-
-	PlayClickSound(Button);
-	TacticalGRI = XComTacticalGRI(Button.WorldInfo.GRI);
-	if (TacticalGRI != none)
-	{
-		Follower = X2TC_CoopReplayMgr(TacticalGRI.ReplayMgr);
-	}
-	if (Follower == none)
-	{
-		`log("Coop: MOVE TO CURSOR clicked, but no follower", , 'X2TC');
-		return;
-	}
-	Follower.MoveActiveUnitToCursor();
 }
 
 // The guest leaves the co-op mission and goes back to the main menu.

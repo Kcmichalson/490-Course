@@ -46,16 +46,6 @@ var array<UIButton> Items;
 var bool bOpen;
 var int LastActiveIcons;
 
-// The HUD's menu, or none.
-static function X2TC_CoopMenu FindMenu(UIScreen HUDScreen)
-{
-	if (HUDScreen == none)
-	{
-		return none;
-	}
-	return X2TC_CoopMenu(HUDScreen.GetChild(MENU_NAME, false));
-}
-
 function X2TC_CoopMenu InitCoopMenu()
 {
 	InitPanel(MENU_NAME);
@@ -123,6 +113,7 @@ function Relayout()
 {
 	local int i, NextY;
 
+	NextY = 0;
 	for (i = 0; i < Items.Length; i++)
 	{
 		if (Items[i].bIsVisible)

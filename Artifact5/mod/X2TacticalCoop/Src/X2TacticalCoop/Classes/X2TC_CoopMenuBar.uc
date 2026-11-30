@@ -4,9 +4,10 @@
 //  move the co-op button to be an additional button to the left of multiplayer on the main bar -- Kc
 //
 //  What it changes: adds a CO-OP button to the retail main menu's bottom row, just left
-//  of MULTIPLAYER, styled like the row's own buttons. Clicking it opens a two-choice box:
-//  JOIN (STEAM) (then accept the host's invite) or JOIN BY IP (the address box). While a
-//  JOIN BY IP connects, the button reads CO-OP: CANCEL and a click cancels it.
+//  of MULTIPLAYER, styled like the row's own buttons. Clicking it opens
+//  X2TC_CoopJoinScreen: JOIN (STEAM) (then accept the host's invite), JOIN BY IP (the
+//  address box) or CANCEL. While a JOIN BY IP connects, the button reads CO-OP: CANCEL
+//  and a click cancels it.
 //    - The row is rebuilt by the shell itself (UIFinalShell.UpdateMenu L127-149 clears it
 //      with UIShell.ClearMenu L248-256, at start and on login changes), so this hidden
 //      panel checks twice a second and puts the button back when it's missing. It joins
@@ -23,12 +24,11 @@
 //                                                   OnChildMouseEvent L205)
 //    XComGame\Classes\UIX2MenuButton.uc            (InitMenuButton L20)
 //    XComGame\Classes\UIButton.uc                  (OnSizeRealized L45, SetText)
-//    XComGame\Classes\UIDialogueBox.uc             (TDialogueBoxData L24-41, actions L69)
-//    XComGame\Classes\XComPresentationLayerBase.uc (UIRaiseDialog L1443, UIInputDialog L1609)
+//    XComGame\Classes\XComPresentationLayerBase.uc (UIInputDialog L1609)
 //    XComGame\Classes\UIInputDialogue.uc           (TInputDialogData L26)
 //---------------------------------------------------------------------------------------
 
-class X2TC_CoopMenuBar extends UIPanel dependson(UIDialogueBox, UIInputDialogue);
+class X2TC_CoopMenuBar extends UIPanel dependson(UIInputDialogue);
 
 const HELPER_NAME = 'X2TC_CoopMenuBarHelper';
 const BAR_BUTTON_NAME = 'X2TC_CoopBar';
@@ -132,7 +132,6 @@ function EnsureButton()
 function OnBarClicked(UIButton Button)
 {
 	local X2TC_CoopSession GuestSession;
-	local TDialogueBoxData DialogData;
 
 	`log("Coop: main menu CO-OP clicked", , 'X2TC');
 	GuestSession = class'X2TC_CoopSession'.static.FindGuestSession();
@@ -157,42 +156,38 @@ function OnBarClicked(UIButton Button)
 		return;
 	}
 	PlayClick();
-	DialogData.eType = eDialog_Normal;
-	DialogData.strTitle = "CO-OP" @ class'X2TC_CoopListener'.static.VersionTag();
-	DialogData.strText = "Join a friend's co-op mission";
-	DialogData.strAccept = "JOIN (STEAM)";
-	DialogData.strCancel = "JOIN BY IP";
-	DialogData.fnCallback = OnChoice;
-	Movie.Pres.UIRaiseDialog(DialogData);
+	// 1.0.1: a small screen with JOIN (STEAM), JOIN BY IP and CANCEL, so Esc cancels
+	// (the old two-button dialog's Esc chose JOIN BY IP).
+	class'X2TC_CoopJoinScreen'.static.Open(self);
 }
 
-function OnChoice(Name eAction)
+// JOIN (STEAM) on the join screen: arm the session, then the player accepts the invite.
+function ChooseSteam()
+{
+	`log("Coop: CO-OP: JOIN (STEAM) chosen", , 'X2TC');
+	if (class'X2TC_CoopSession'.static.IsSessionActive())
+	{
+		return;
+	}
+	class'X2TC_CoopSession'.static.GetSession().ArmSteamInvite();
+}
+
+// JOIN BY IP on the join screen: the address box.
+function ChooseIP()
 {
 	local TInputDialogData InputData;
 
-	if (eAction == 'eUIAction_Accept')
+	`log("Coop: CO-OP: JOIN BY IP chosen", , 'X2TC');
+	if (Movie == none || Movie.Pres == none)
 	{
-		`log("Coop: CO-OP: JOIN (STEAM) chosen", , 'X2TC');
-		if (class'X2TC_CoopSession'.static.IsSessionActive())
-		{
-			return;
-		}
-		class'X2TC_CoopSession'.static.GetSession().ArmSteamInvite();
+		return;
 	}
-	else if (eAction == 'eUIAction_Cancel')
-	{
-		`log("Coop: CO-OP: JOIN BY IP chosen", , 'X2TC');
-		if (Movie == none || Movie.Pres == none)
-		{
-			return;
-		}
-		InputData.strTitle = "CO-OP: HOST ADDRESS";
-		InputData.strInputBoxText = "";
-		InputData.iMaxChars = class'X2TC_CoopListener'.const.ADDRESS_MAX_CHARS;
-		InputData.fnCallbackAccepted = OnAddressAccepted;
-		InputData.fnCallbackCancelled = OnAddressCancelled;
-		Movie.Pres.UIInputDialog(InputData);
-	}
+	InputData.strTitle = "CO-OP: HOST ADDRESS";
+	InputData.strInputBoxText = "";
+	InputData.iMaxChars = class'X2TC_CoopListener'.const.ADDRESS_MAX_CHARS;
+	InputData.fnCallbackAccepted = OnAddressAccepted;
+	InputData.fnCallbackCancelled = OnAddressCancelled;
+	Movie.Pres.UIInputDialog(InputData);
 }
 
 function OnAddressAccepted(string Text)

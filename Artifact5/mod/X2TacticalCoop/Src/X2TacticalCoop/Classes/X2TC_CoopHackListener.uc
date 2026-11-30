@@ -16,7 +16,7 @@
 //      frame has been replayed (X2TC_CoopSession.GuestHoldHack), so the result's visual
 //      can merge into the still-running hack action.
 //    - The watcher's copy is also locked against clicks (LockWatcherCopy, switch
-//      "Hacks: watcher can't click").
+//      "Hacks: the watcher can't click").
 //  Outside a co-op session, or with the fix switch off ("Hack screen only for the
 //  hacker"), it only logs (in a session) and changes nothing.
 //
@@ -89,7 +89,7 @@ event OnInit(UIScreen Screen)
 	`log("Coop hack (" $ Session.RoleName() $ "): watching the other player's hack (no input here)", , 'X2TC');
 
 	// The input state blocks keys only; the watcher could still click and roll on the
-	// other player's hack. Fix switch "Hacks: watcher can't click".
+	// other player's hack. Fix switch "Hacks: the watcher can't click".
 	if (class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_HACK_NO_CLICK))
 	{
 		LockWatcherCopy(HackScreen, Session);

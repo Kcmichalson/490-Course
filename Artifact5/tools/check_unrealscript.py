@@ -5,8 +5,10 @@ have broken builds before:
   - unbalanced {} () [] outside strings and comments, and unterminated strings;
   - a `local` declared after the first statement of a function (UnrealScript
     needs locals at the top);
-  - a run-time `default.X = ...` or `class'C'.default.X = ...` (outside
-    defaultproperties) where X isn't a config variable of that class.
+  - a run-time change to `default.X` or `class'C'.default.X` (outside
+    defaultproperties) where X isn't a config variable of that class: `=`,
+    `+=` and the other compound assignments, `++`/`--`, and array changes
+    (`.AddItem(`, `.Remove(` and the like).
     UnrealScript refuses these ("Can't change default values of non-config
     properties": the Stage 2 and 0.8.0 build errors). An assignment on a class
     outside the mod can't be checked and is reported for a manual look.
@@ -75,8 +77,14 @@ def strip(src):
     return ''.join(out), None
 
 
+# A change to default.X: =, a compound assignment (+= -= *= /= $= @=), a postfix ++/--,
+# or an array change (AddItem, RemoveItem, InsertItem, Remove, Insert, Add, Sort).
+# Comparisons (==, !=, <=, >=) don't match.
 DEFAULT_ASSIGN = re.compile(
-    r"(?:class\s*'(\w+)'\s*\.\s*)?\bdefault\s*\.\s*(\w+)\s*(?:\[[^\]]*\])?\s*(?:\.\s*\w+\s*)*=(?!=)", re.I)
+    r"(?:class\s*'(\w+)'\s*\.\s*)?\bdefault\s*\.\s*(\w+)\s*(?:\[[^\]]*\])?\s*(?:\.\s*\w+\s*)*"
+    r"(?:[-+*/$@]?=(?!=)|\+\+|--|\.\s*(?:AddItem|RemoveItem|InsertItem|Remove|Insert|Add|Sort)\s*\()", re.I)
+# A prefix ++/-- on default.X.
+DEFAULT_PREFIX = re.compile(r"(?:\+\+|--)\s*(?:class\s*'(\w+)'\s*\.\s*)?\bdefault\s*\.\s*(\w+)", re.I)
 FUNCTION_START = re.compile(
     r'^(simulated\s+|static\s+|private\s+|protected\s+|final\s+|native\s+)*(function|event)\b')
 
@@ -306,14 +314,16 @@ def main(argv):
         # Run-time default. assignments on non-config variables.
         dp = re.search(r'^\s*defaultproperties\b', code, re.M | re.I)
         body = code[:dp.start()] if dp else code
-        for m in DEFAULT_ASSIGN.finditer(body):
+        changes = sorted(list(DEFAULT_ASSIGN.finditer(body)) + list(DEFAULT_PREFIX.finditer(body)),
+                         key=lambda x: x.start())
+        for m in changes:
             target = (m.group(1) or class_of[path]).lower()
             ln = body.count('\n', 0, m.start()) + 1
             if target not in config_vars:
-                print(name, ln, f"default.{m.group(2)} assigned on {m.group(1)}, not a class checked here: make sure it's a config variable")
+                print(name, ln, f"default.{m.group(2)} changed on {m.group(1)}, not a class checked here: make sure it's a config variable")
                 problems += 1
             elif m.group(2).lower() not in config_vars[target]:
-                print(name, ln, f"default.{m.group(2)} assigned at run time but it isn't a config variable of {target}")
+                print(name, ln, f"default.{m.group(2)} changed at run time but it isn't a config variable of {target}")
                 problems += 1
 
         # Brackets.

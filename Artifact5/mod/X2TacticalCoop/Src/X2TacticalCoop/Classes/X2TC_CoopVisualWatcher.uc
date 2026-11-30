@@ -6,14 +6,14 @@
 //  current visualization tree. It
 //  changes no game state, template or class; it only adds a fog viewer, forced
 //  visibility, and a camera, as the stock actions would.
-//    - Fog (switch "Reveal shooters in the fog"): an executing X2Action_ExitCover whose
+//    - Fog (switch "Rules: reveal shooters in the fog"): an executing X2Action_ExitCover whose
 //      fog reveal was skipped (ShouldRevealFOW returns false in multiplayer,
 //      X2Action_ExitCover.uc L500-505) gets what HideFOW (L401-422) does: a 3 m fog viewer
 //      at the unit, and the unit forced visible. The viewer is this watcher's own (not the
 //      AI player's), destroyed when the same context's X2Action_EnterCover has finished
 //      (whose RestoreFOW, X2Action_EnterCover.uc L342-356, clears the forced visibility in
 //      every mode) or when the action has left the tree.
-//    - Camera (switch "Camera: watcher (no override)"): an X2Action_CameraFollowUnit that
+//    - Camera (switch "Camera: follow moves (watcher)"): an X2Action_CameraFollowUnit that
 //      finished without a camera (ShouldCameraFrameAction false in multiplayer,
 //      X2Action_CameraFollowUnit.uc L47-61), while its move is still going, gets the camera
 //      its Begin label (L63-81) would have made: an X2Camera_FollowMovingUnit with the
@@ -25,7 +25,8 @@
 //      move goes on (L77-80); the watcher can't hold the action. A unit newly selected by
 //      the player is skipped, as in the stock action.
 //  Its tick also drives the partner's lag samples (X2TC_CoopSession.LagTick,
-//  X2TC_CoopLagLog); logging only.
+//  X2TC_CoopLagLog, 4 times a second), and through them catch-up and skip-ahead
+//  (X2TC_CoopCatchUp, X2TC_CoopSkipAhead), so it matters beyond logging.
 //  One log line per handled action (capped per map). Spawned once per co-op map by
 //  X2TC_CoopSession (with the map cleanup actor); does nothing outside a session.
 //

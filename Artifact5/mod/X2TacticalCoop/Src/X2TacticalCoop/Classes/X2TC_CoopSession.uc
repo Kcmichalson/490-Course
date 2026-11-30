@@ -148,7 +148,6 @@ const CMD_HISTORY_RECEIVED = "X2TC_HistoryReceived"; // guest: a partial history
 const PARTIAL_ACK_TIMEOUT_SECONDS = 15;
 
 // Guest moves.
-const NEW_FRAMES_AUTO = 0;               // 0.8.8: more frames waiting than this: new frames. 0.9.2: 0 = off (the 0.9.1 partner crashed ~4 s after the switch; the pacer handles big updates)
 const CMD_GUEST_MOVE = "X2TC_GuestMove";   // guest: unit ID, tile count, then X, Y, Z per tile
 const CMD_MOVE_RESULT = "X2TC_MoveResult"; // host: 1 applied / 0 refused, then the reason (moves and abilities)
 // Guest abilities: template name, source unit ID, primary target ID, location count, then
@@ -166,7 +165,6 @@ const CMD_GUEST_END_TURN = "X2TC_GuestEndTurn"; // guest: end XCOM's turn (when 
 const SETTING_OWNERSHIP = 0;
 const SETTING_PARTNER_END_TURN = 1;
 const SETTING_PARTNER_EDIT = 2;
-const SETTING_NEW_FRAMES = 3;              // send each new frame instead of a partial history (host only, before the guest follows)
 const OWN_ACTION_SECONDS = 5.0;            // guest, ownership off: its own soldier's frames this soon after its order aren't "friendly"
 const REFUSAL_SECONDS = 4.0;               // guest: how long a refusal message stays in the status line
 // Mission end: the guest says when its "mission over" dialog is up; the host closes its
@@ -225,6 +223,7 @@ var int LastPingSecond;
 // Snapshot.
 var bool bHistoryRequested;   // guest: asked the host for its history
 var bool bHistorySent;        // host: sent it once
+var bool bClosingOnPurpose;   // 1.0.1: this PC is closing the connection itself (no "host disconnected" dialog)
 var bool bLoadingMission;     // guest: received it and opened the map
 var bool bMissionTimerStarted; // guest: poll restarted on the mission map
 
@@ -292,6 +291,7 @@ var bool bSteamJoinStarted;    // guest: joining the host's Steam session
 var float SteamJoinStartTime;  // 0.8.7: RealTimeSeconds when that join started
 var bool bStockInviteHandlerOff; // guest: the game's own invite handler is taken off
 var bool bContentMismatch;     // both: the other game's mods or DLC differ (by name)
+var int LastEngineMultiplayer; // diagnostics: last logged IsMultiPlayerGame (-1 unknown, 0, 1)
 // Hack routing (X2TC_CoopHackListener).
 var int PendingHackOption;     // host: the guest's hack choice waiting for the host's hidden hack screen (-1 none, 0 cancel, 1-2 reward)
 var float PendingHackTime;     // host: WorldInfo.RealTimeSeconds when it arrived
@@ -301,7 +301,6 @@ var name HackWatchLockedName;  // the hack screen this PC watches and locked (ma
 // Hack hold (guest): the hack screen's "done" callback is held until the hack's result
 // frame (FinalizeHack or CancelHack) has been replayed. Cleared on release,
 // ResetSession and map cleanup (they point at objects of the map).
-var int LastEngineMultiplayer; // diagnostics: last logged IsMultiPlayerGame (-1 unknown, 0, 1)
 var UIHackingScreen HeldHackScreen;
 var delegate<UIHackingScreen.HackingCompleteCallback> HeldHackComplete;
 var int HeldHackTargetID;
@@ -334,12 +333,8 @@ var string LastShotProbe;      // the last shot probe key (X2TC_CoopShotProbe)
 var bool bOwnershipOn;         // owners enforced (default on)
 var bool bPartnerMayEndTurn;   // the guest's END TURN ends XCOM's turn (default off)
 var bool bPartnerMayEdit;      // the guest may change owners and settings (default off)
-var bool bNewFramesSync;       // frames go one by one (SendGameState), not as partial histories
-var int NewFramesReceived;     // guest: frames received with OnReceiveGameState
-var int NewFramesMisplaced;    // guest: of those, not found at their index in the history
 var X2TC_CoopPacer Pacer; // 0.9.1: paces the game's outgoing queue (host)
 var X2TC_CoopNarrativeSync NarrSync; // 0.8.9: Chosen cinematics and taunts on the partner
-var bool bNewFramesFallback;   // 0.8.8, host: new frames timed out once; partial histories again
 // Lag logging and the host's objects check.
 var X2TC_CoopLagLog Lag;       // both: per-update timing lines (logging only)
 var ETeam HostLastTurnTeam;    // host: the turn team at the last poll (objects check at XCOM's turn)
@@ -566,7 +561,7 @@ function bool StartGuestClient(string Address, int Port, bool bSteam)
 	return true;
 }
 
-// ---- The connection over Steam (research/steam-connection.md) ----
+// ---- The connection over Steam ----
 
 static function OnlineSubsystem GetOnlineSub()
 {
@@ -794,7 +789,7 @@ function RestoreStockInviteHandlerNow()
 // once).
 function bool JoinFromInvite(const out OnlineGameSearchResult InviteResult, bool bWasSuccessful)
 {
-	// 0.8.7: a join that never reached the mission (0.8.5 run, session 3) no longer blocks
+	// 0.8.7: a join that never reached the mission no longer blocks
 	// a newer invite. Within 5 s it's a repeat of the same callback, so it's ignored.
 	if (bSteamJoinStarted && !IsActive() && class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - SteamJoinStartTime > 5.0)
 	{
@@ -863,7 +858,7 @@ function OnSteamInviteAccepted(const out OnlineGameSearchResult InviteResult, bo
 
 	bSteamInviteArmed = false;
 	RestoreStockInviteHandlerLater();
-	// 0.9.3: JOIN (STEAM) after a cancelled or stuck join (0.9.2 run: "JoinOnlineGame
+	// 0.9.3: JOIN (STEAM) after a cancelled or stuck join (the game logged "JoinOnlineGame
 	// refused to start"): drop the old join and Steam game session first.
 	// 0.9.8: DestroyOnlineGame finishes later (OnlineGameInterfaceImpl.uc L220-229), so the
 	// join waits for it instead of following at once.
@@ -1010,7 +1005,6 @@ function AddDelegates(XComGameStateNetworkManager NetworkMgr)
 	NetworkMgr.AddNotifyConnectionClosedDelegate(OnConnectionClosed);
 	NetworkMgr.AddReceiveHistoryDelegate(OnReceiveHistory);
 	NetworkMgr.AddReceivePartialHistoryDelegate(OnReceivePartialHistory);
-	NetworkMgr.AddReceiveGameStateDelegate(OnReceiveGameState); // frame-by-frame sync
 	bDelegatesAdded = true;
 }
 
@@ -1312,7 +1306,7 @@ function GuestTurnUI()
 {
 	RestoreHackMeterPath(); // 0.9.9: InitiateHack has finished by now
 	// 0.9.10: the check otherwise runs only after a replay step; a result already replayed
-	// when the screen opened (0.9.9 run) waited for the next update (30 s there).
+	// when the screen opened waited for the next update (as long as 30 s).
 	if (HeldHackScreen != none && !bHeldHackResultSeen)
 	{
 		CheckHeldHackResult();
@@ -1378,7 +1372,7 @@ function ShowBanner(string Why)
 // none. Changes the overlay only when the wanted text changes.
 // The "out of moves" banner waits until the player's last action has played (the
 // visualizer is idle); otherwise it came up during that action, as soon as its action
-// points hit 0. Fix switch: "Banner waits for the last action".
+// points hit 0. Fix switch: "Partner screen: banners wait for the last action".
 function bool LastActionStillPlaying()
 {
 	return class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_BANNER_IDLE)
@@ -1388,7 +1382,6 @@ function bool LastActionStillPlaying()
 function UpdateBanner()
 {
 	local X2TC_CoopReplayMgr Follower;
-	local XComTacticalGRI TacticalGRI;
 	local string Wanted;
 
 	if (bMissionEnded)
@@ -1409,11 +1402,7 @@ function UpdateBanner()
 	}
 	else if (Role == eCoopRole_Guest)
 	{
-		TacticalGRI = XComTacticalGRI(class'WorldInfo'.static.GetWorldInfo().GRI);
-		if (TacticalGRI != none)
-		{
-			Follower = X2TC_CoopReplayMgr(TacticalGRI.ReplayMgr);
-		}
+		Follower = class'X2TC_CoopReplayMgr'.static.FindFollower();
 		if (Follower != none && Follower.bInputPhase && !Follower.bBehind)
 		{
 			if (!Follower.HasControllableSoldier())
@@ -1453,7 +1442,6 @@ function UpdateBanner()
 function MaybeHideBanner()
 {
 	local X2TC_CoopReplayMgr Follower;
-	local XComTacticalGRI TacticalGRI;
 
 	if (!bBannerShown)
 	{
@@ -1466,11 +1454,7 @@ function MaybeHideBanner()
 	}
 	if (Role == eCoopRole_Guest)
 	{
-		TacticalGRI = XComTacticalGRI(class'WorldInfo'.static.GetWorldInfo().GRI);
-		if (TacticalGRI != none)
-		{
-			Follower = X2TC_CoopReplayMgr(TacticalGRI.ReplayMgr);
-		}
+		Follower = class'X2TC_CoopReplayMgr'.static.FindFollower();
 		if (Follower != none && Follower.bBehind)
 		{
 			return;
@@ -1595,7 +1579,7 @@ function bool IsHost()
 
 // Owners count only while the host's "Soldier ownership" setting is on.
 // 0.9.8: on the host, only while a partner follows. After the partner leaves, the host
-// controls every soldier (its input was left locked behind FRIENDLY ACTION, 0.9.6 run).
+// controls every soldier (otherwise its input stayed locked behind FRIENDLY ACTION).
 function bool OwnershipOn()
 {
 	return bOwnershipOn && (Role != eCoopRole_Host || bGuestFollowing);
@@ -1614,14 +1598,13 @@ function bool GetSetting(int Index)
 		case SETTING_OWNERSHIP: return bOwnershipOn;
 		case SETTING_PARTNER_END_TURN: return bPartnerMayEndTurn;
 		case SETTING_PARTNER_EDIT: return bPartnerMayEdit;
-		case SETTING_NEW_FRAMES: return bNewFramesSync;
 	}
 	return false;
 }
 
 function string SettingsText()
 {
-	return "ownership=" $ bOwnershipOn @ "partner may end turn=" $ bPartnerMayEndTurn @ "partner may edit=" $ bPartnerMayEdit @ "new frames sync=" $ bNewFramesSync;
+	return "ownership=" $ bOwnershipOn @ "partner may end turn=" $ bPartnerMayEndTurn @ "partner may edit=" $ bPartnerMayEdit;
 }
 
 // The squad screen's owner change. Host: queued and applied when idle. Guest: sent to the
@@ -1722,25 +1705,10 @@ function RequestSetting(int Index, bool bValue, string Who)
 	{
 		return;
 	}
-	if (Who == "partner" && (Index == SETTING_PARTNER_EDIT || Index == SETTING_NEW_FRAMES))
+	if (Who == "partner" && Index == SETTING_PARTNER_EDIT)
 	{
 		`log("Coop settings: refused: only the host changes setting" @ Index, , 'X2TC');
 		SendSettings();
-		return;
-	}
-	if (Index == SETTING_NEW_FRAMES && bValue)
-	{
-		// 0.9.8: removed. Adding received frames crashed the partner (0.9.1 run).
-		`log("Coop settings: refused: SYNC: NEW FRAMES is removed", , 'X2TC');
-		RefreshSquadScreen();
-		return;
-	}
-	if (Index == SETTING_NEW_FRAMES && bGuestFollowing)
-	{
-		// Switching mid-mission would leave the partial history's delta
-		// baseline (XComGameStateNetworkManager.uc L74) behind the guest's history.
-		`log("Coop settings: refused: SYNC: NEW FRAMES can only change before the partner joins", , 'X2TC');
-		RefreshSquadScreen();
 		return;
 	}
 	switch (Index)
@@ -1748,7 +1716,6 @@ function RequestSetting(int Index, bool bValue, string Who)
 		case SETTING_OWNERSHIP: bOwnershipOn = bValue; break;
 		case SETTING_PARTNER_END_TURN: bPartnerMayEndTurn = bValue; break;
 		case SETTING_PARTNER_EDIT: bPartnerMayEdit = bValue; break;
-		case SETTING_NEW_FRAMES: bNewFramesSync = bValue; break;
 		default: return;
 	}
 	`log("Coop settings: changed by" @ Who $ ":" @ SettingsText(), , 'X2TC');
@@ -1768,7 +1735,6 @@ function SendSettings()
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(bOwnershipOn ? 1 : 0, Params);
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(bPartnerMayEndTurn ? 1 : 0, Params);
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(bPartnerMayEdit ? 1 : 0, Params);
-	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(bNewFramesSync ? 1 : 0, Params);
 	`XCOMNETMANAGER.SendRemoteCommand(CMD_SETTINGS, Params);
 	`log("Coop settings: sent to the partner:" @ SettingsText(), , 'X2TC');
 }
@@ -1806,14 +1772,9 @@ function RefreshSquadScreen()
 // Guest: its END TURN button only makes sense during its input phase.
 function bool GuestCanSignalReady()
 {
-	local XComTacticalGRI TacticalGRI;
 	local X2TC_CoopReplayMgr Follower;
 
-	TacticalGRI = XComTacticalGRI(class'WorldInfo'.static.GetWorldInfo().GRI);
-	if (TacticalGRI != none)
-	{
-		Follower = X2TC_CoopReplayMgr(TacticalGRI.ReplayMgr);
-	}
+	Follower = class'X2TC_CoopReplayMgr'.static.FindFollower();
 	return Follower != none && Follower.bInputPhase;
 }
 
@@ -1967,17 +1928,13 @@ function X2TC_CoopLagLog GetLag()
 	return Lag;
 }
 
-// From the visual watcher's tick: the partner samples its screen, and the host counts
-// the bunches leaving its queue (X2TC_CoopLagLog.HostTick).
+// From the visual watcher's tick: the partner samples its screen (X2TC_CoopLagLog),
+// which drives catch-up and skip-ahead.
 function LagTick()
 {
 	if (Role == eCoopRole_Guest && bFollowerInstalled)
 	{
 		GetLag().GuestTick();
-	}
-	else if (Role == eCoopRole_Host && bGuestFollowing && Lag != none)
-	{
-		Lag.HostTick();
 	}
 }
 
@@ -2018,10 +1975,7 @@ function bool IsGuestConnecting()
 function CancelGuestConnect(string Why)
 {
 	`log("Coop guest: connecting cancelled (" $ Why $ "); attempts" @ ConnectAttempts $ ", connected=" $ bConnectedLogged, , 'X2TC');
-	`XCOMNETMANAGER.Disconnect();
-	ReleaseNetworkData("connect cancelled", false);
-	DestroySteamGame("connect cancelled");
-	ResetSession();
+	TearDown("connect cancelled", false);
 	ConnectAttempts = 0;
 	class'X2TC_CoopListener'.static.SetJoinLabel(false);
 }
@@ -2100,7 +2054,6 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 			bOwnershipOn = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params) != 0;
 			bPartnerMayEndTurn = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params) != 0;
 			bPartnerMayEdit = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params) != 0;
-			bNewFramesSync = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params) != 0;
 			`log("Coop settings: from the host:" @ SettingsText(), , 'X2TC');
 			class'X2TC_CoopTurnUI'.static.SetGuestEndTurnLabel(bPartnerMayEndTurn);
 			if (bPartnerMayEndTurn && bReadySent)
@@ -2233,18 +2186,9 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		Number = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
 		if (Role == eCoopRole_Host)
 		{
-			// With new-frames sync the guest answers each frame; the batch is
-			// done when the guest has all of it.
-			if (bNewFramesSync && Number < PartialSentFrames)
-			{
-				return;
-			}
-			if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host:" @ (bNewFramesSync ? "new frames" : "partial history") @ PartialSends @ "acknowledged after" @ (Seconds - PartialSentSecond) $ "s; guest frames=" $ Number @ "sent frames=" $ PartialSentFrames @ "match=" $ (Number == PartialSentFrames), , 'X2TC');
+			if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host: partial history" @ PartialSends @ "acknowledged after" @ (Seconds - PartialSentSecond) $ "s; guest frames=" $ Number @ "sent frames=" $ PartialSentFrames @ "match=" $ (Number == PartialSentFrames), , 'X2TC');
 			bPartialInFlight = false;
-			if (!bNewFramesSync)
-			{
-				GetLag().HostAcked(Number);
-			}
+			GetLag().HostAcked(Number);
 		}
 		return;
 	}
@@ -2307,7 +2251,7 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 				{
 					bVersionMismatch = true;
 					`log("Coop guest: VERSION MISMATCH: the host runs" @ OtherVersion @ "and this PC" @ ModVersion() $ "; not joining", , 'X2TC');
-					ShowGuestMessage("CO-OP: VERSION MISMATCH", "This PC runs X2TacticalCoop" @ ModVersion() @ "and the host runs" @ OtherVersion $ ". Install the same build on both and join again.");
+					ShowGuestMessage("CO-OP: VERSION MISMATCH", "This PC runs Fireteam" @ ModVersion() @ "and the host runs" @ OtherVersion $ ". Install the same build on both and join again.");
 				}
 				else if (OtherContent != ContentList())
 				{
@@ -2599,6 +2543,14 @@ function OnReceiveHistory(XComGameStateHistory InHistory, X2EventManager EventMa
 		`log("Coop guest: the history has no battle data or map command; not loading", , 'X2TC');
 		return;
 	}
+	// 1.0.1: the map command comes from the host's history and runs as a console command,
+	// so accept only a single "open <map>" command (no "|" to chain another one).
+	// (The game always builds it as "open" @ the plot map, e.g. XComGameState_BattleData.)
+	if (Locs(Left(BattleData.m_strMapCommand, 5)) != "open " || InStr(BattleData.m_strMapCommand, "|") != INDEX_NONE)
+	{
+		`log("Coop guest: the host's map command isn't a plain \"open\" command; not loading:" @ BattleData.m_strMapCommand, , 'X2TC');
+		return;
+	}
 
 	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
 	if (PC == none)
@@ -2730,8 +2682,6 @@ function EnsureMapCleanup()
 // the old map ("World ... not cleaned up by garbage collection").
 function OnMapCleanup()
 {
-	local PlayerController PC;
-
 	if (!IsActive())
 	{
 		return;
@@ -2742,14 +2692,34 @@ function OnMapCleanup()
 		return;
 	}
 	`log("Coop cleanup: the map is closing with the session open (" $ RoleName() $ ", frames=" $ `XCOMHISTORY.GetNumGameStates() $ "); closing it", , 'X2TC');
-	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
-	if (PC != none)
+	TearDown("map closing", true);
+}
+
+// Every way this PC ends a session (LEAVE, the host's mission end, a cancelled JOIN, the
+// map closing): mark the close as our own (no "host disconnected" dialog), optionally keep
+// the game's own connection-error handling out, disconnect, release the network data,
+// close the Steam session, give the player's fast-mode setting back, and forget the
+// session (ResetSession also stops this session's timers).
+function TearDown(string Why, bool bQuietNetwork)
+{
+	local PlayerController PC;
+
+	bClosingOnPurpose = true;
+	if (bQuietNetwork)
 	{
-		PC.bIgnoreNetworkMessages = true;
+		PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
+		if (PC != none)
+		{
+			PC.bIgnoreNetworkMessages = true;
+		}
 	}
-	ReleaseNetworkData("map closing", true);
-	DestroySteamGame("map closing");
-	class'X2TC_CoopCatchUp'.static.Restore("map closing");
+	if (`XCOMNETMANAGER != none)
+	{
+		`XCOMNETMANAGER.Disconnect();
+	}
+	ReleaseNetworkData(Why, false);
+	DestroySteamGame(Why);
+	class'X2TC_CoopCatchUp'.static.Restore(Why);
 	ResetSession();
 }
 
@@ -2826,10 +2796,8 @@ static function LogNetDiagnostics(string Why)
 // True if this guest's follower replaced the stock replay manager.
 function bool HasFollower()
 {
-	local XComTacticalGRI TacticalGRI;
 
-	TacticalGRI = XComTacticalGRI(class'WorldInfo'.static.GetWorldInfo().GRI);
-	return TacticalGRI != none && X2TC_CoopReplayMgr(TacticalGRI.ReplayMgr) != none;
+	return class'X2TC_CoopReplayMgr'.static.FindFollower() != none;
 }
 
 // Guest: called by X2TC_CoopReplayMgr when its replay starts.
@@ -2886,8 +2854,7 @@ function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager 
 // the SDK's own comment at L31 says such delegates don't work in a replay). For
 // the known cases, clear the function on the guest's copy before the follower replays the
 // frame: the guest loses only that frame's flyover. Every other received change container
-// that has one is logged, to find more cases. Fix switch: "Partner skips visuals it can't
-// build".
+// that has one is logged, to find more cases. Fix switch: "Stability: partner skips visuals it can't build".
 function ScrubReplayVisuals(int FromFrame, int ToFrame)
 {
 	local XComGameStateHistory History;
@@ -2987,71 +2954,13 @@ function bool HasHostSoldierAction(int FromFrame, int ToFrame)
 	return false;
 }
 
-// Guest: a single frame from the host (SendGameState). Logs whether the game's own
-// network code put it into this history at its index; acknowledges with the frame count,
-// as for a partial history. Whether the follower then replays it is seen from its
-// "replayed to frame" lines. 0.8.8: the guest adds the frame itself (see below).
-function OnReceiveGameState(XComGameState GameState)
-{
-	local XComGameStateHistory History;
-	local array<byte> Params;
-	local int Frames, Index;
-	local bool bInPlace;
-
-	History = `XCOMHISTORY;
-	Frames = History.GetNumGameStates();
-	NewFramesReceived++;
-	Index = -1;
-	if (GameState != none)
-	{
-		Index = GameState.HistoryIndex;
-	}
-	// 0.8.8: the game's ReceiveGameState only reads the frame (its own users, the MP
-	// lobby panels, never add it either: UIMPShell_SquadCostPanel_RemotePlayer.uc L88-94),
-	// so the 0.8.1 test found every frame missing. The guest adds the next one in order.
-	if (Role == eCoopRole_Guest && GameState != none && Index == Frames)
-	{
-		History.AddGameStateToHistory(GameState);
-		Frames = History.GetNumGameStates();
-		ScrubReplayVisuals(Index, Index);
-		GetNarrSync().StreamNewUnits(); // 0.8.9
-		GetNarrSync().ApplyLines();
-		if (Frames == Index + 1 && HasHostSoldierAction(Index, Index))
-		{
-			ShowBanner("the host's soldier acted, frame" @ Index);
-		}
-	}
-	else if (Role == eCoopRole_Guest && Index > Frames)
-	{
-		`log("Coop guest: new frame" @ Index @ "skips ahead of history frames=" $ Frames $ "; not added (the host falls back to a partial history)", , 'X2TC');
-	}
-	bInPlace = Index >= 0 && Index < Frames && History.GetGameStateFromHistory(Index) == GameState;
-	if (!bInPlace)
-	{
-		NewFramesMisplaced++;
-	}
-	// Every frame for the first 20, then every 25th, and every misplaced one.
-	if (NewFramesReceived <= 20 || NewFramesReceived % 25 == 0 || !bInPlace)
-	{
-		`log("Coop" @ RoleName() $ ": new frame" @ NewFramesReceived @ "received: its index" @ Index $ ", history frames=" $ Frames $ ", in the history at its index=" $ bInPlace @ "(misplaced so far:" @ NewFramesMisplaced $ ")", , 'X2TC');
-	}
-	if (Role != eCoopRole_Guest)
-	{
-		return;
-	}
-	GuestExpectedFrames = Frames;
-	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Frames, Params);
-	`XCOMNETMANAGER.SendRemoteCommand(CMD_HISTORY_RECEIVED, Params);
-	RefreshSquadScreen();
-}
-
 // Host: send the new frames if there are any, one send at a time, not while
 // the ruleset is building a game state on another thread (the multiplayer ruleset waits
 // for the same, X2TacticalMPGameRuleset.uc L1352-1356).
 function HostMaybeSendPartial(XComGameStateNetworkManager NetworkMgr)
 {
 	local X2TacticalGameRuleset Rules;
-	local int Frames, BytesBefore, BunchesBefore, Bytes, Bunches, i, StartMs;
+	local int Frames, BytesBefore, BunchesBefore, Bytes, Bunches, StartMs;
 	local array<byte> InfoParams;
 
 	// When new frames first wait to be sent (the lag line's "wait").
@@ -3062,13 +2971,6 @@ function HostMaybeSendPartial(XComGameStateNetworkManager NetworkMgr)
 		{
 			`log("Coop host: partial history" @ PartialSends @ "not acknowledged after" @ PARTIAL_ACK_TIMEOUT_SECONDS $ "s; sending again when there are new frames", , 'X2TC');
 			bPartialInFlight = false;
-			// 0.8.8: new frames that weren't acknowledged: back to partial histories for
-			// the rest of the session.
-			if (bNewFramesSync && !bNewFramesFallback)
-			{
-				bNewFramesFallback = true;
-				`log("Coop host: new frames not acknowledged; partial histories from now on", , 'X2TC');
-			}
 		}
 		return;
 	}
@@ -3085,30 +2987,10 @@ function HostMaybeSendPartial(XComGameStateNetworkManager NetworkMgr)
 		return;
 	}
 
-	// 0.8.8: a batch this big would be a partial history near the ~1150-bunch limit
-	// (0.8.8 run: +146 frames = 1211 bunches and +176 = 1158 never arrived; +66 = 830
-	// did). Switch to new frames for the rest of the session, without the SQUAD tick.
-	if (NEW_FRAMES_AUTO > 0 && !bNewFramesSync && !bNewFramesFallback && Frames - LastSentFrames > NEW_FRAMES_AUTO)
-	{
-		bNewFramesSync = true;
-		`log("Coop host:" @ (Frames - LastSentFrames) @ "frames waiting; new frames from now on", , 'X2TC');
-	}
-	class'X2TC_CoopNarrativeSync'.static.HostSendLines(LastSentFrames, Frames - 1); // 0.8.9, before the frames
+	class'X2TC_CoopNarrativeSync'.static.HostSendLines(LastSentFrames, Frames - 1); // before the frames
 	CountOutData(NetworkMgr, BytesBefore, BunchesBefore);
-	if (bNewFramesSync && !bNewFramesFallback)
-	{
-		// Only the new frames, each with its history index
-		// (XComGameStateNetworkManager.SendGameState L338).
-		for (i = LastSentFrames; i < Frames; i++)
-		{
-			NetworkMgr.SendGameState(`XCOMHISTORY.GetGameStateFromHistory(i), i);
-		}
-	}
-	else
-	{
-		StartMs = GetLag().NowMs(); // the send call is timed ("build")
-		NetworkMgr.SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
-	}
+	StartMs = GetLag().NowMs(); // the send call is timed ("build")
+	NetworkMgr.SendPartialHistory(`XCOMHISTORY, `XEVENTMGR);
 	CountOutData(NetworkMgr, Bytes, Bunches); // counted before pacing, as before
 	GetPacer().HoldAfterSend(NetworkMgr, BunchesBefore); // 0.9.1
 
@@ -3116,13 +2998,10 @@ function HostMaybeSendPartial(XComGameStateNetworkManager NetworkMgr)
 	bPartialInFlight = true;
 	PartialSentSecond = Seconds;
 	PartialSentFrames = Frames;
-	if (!bNewFramesSync)
-	{
-		// The update's timing, right behind it (logging only).
-		GetLag().HostSent(PartialSends, Frames, Bytes - BytesBefore, StartMs, CurrentTurnTeam() != eTeam_XCom, InfoParams);
-		NetworkMgr.SendRemoteCommand(class'X2TC_CoopLagLog'.const.CMD_UPDATE_INFO, InfoParams);
-	}
-	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host:" @ (bNewFramesSync ? "new frames" : "partial history") @ PartialSends @ "sent, frames" @ LastSentFrames @ "->" @ Frames @ "(+" $ (Frames - LastSentFrames) $ "), during" @ CurrentTurnText() $ ", queued bytes=" $ (Bytes - BytesBefore) @ "in" @ (Bunches - BunchesBefore) @ "bunches, data types=" $ QueuedTypes(NetworkMgr, BunchesBefore), , 'X2TC');
+	// The update's timing, right behind it (logging only).
+	GetLag().HostSent(PartialSends, Frames, Bytes - BytesBefore, StartMs, CurrentTurnTeam() != eTeam_XCom, InfoParams);
+	NetworkMgr.SendRemoteCommand(class'X2TC_CoopLagLog'.const.CMD_UPDATE_INFO, InfoParams);
+	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host: partial history" @ PartialSends @ "sent, frames" @ LastSentFrames @ "->" @ Frames @ "(+" $ (Frames - LastSentFrames) $ "), during" @ CurrentTurnText() $ ", queued bytes=" $ (Bytes - BytesBefore) @ "in" @ (Bunches - BunchesBefore) @ "bunches, data types=" $ QueuedTypes(NetworkMgr, BunchesBefore), , 'X2TC');
 	LogInterruptFrames("host, as sent", LastSentFrames, Frames - 1, 0);
 	LastSentFrames = Frames;
 }
@@ -3143,6 +3022,10 @@ static function LogInterruptFrames(string Who, int FromFrame, int ToFrame, int E
 	local XComGameStateContext Context;
 	local int Frame;
 
+	if (!class'X2TC_CoopFixes'.static.Verbose())
+	{
+		return; // 1.0.1: logging only; skip the frame walk too
+	}
 	History = `XCOMHISTORY;
 	for (Frame = Max(FromFrame - ExtraFrames, 0); Frame <= ToFrame && Frame < History.GetNumGameStates(); Frame++)
 	{
@@ -3313,15 +3196,7 @@ function HostCheckMissionEnd()
 // can HOST again. The host's own game goes on (summary screen, campaign).
 function HostEndSession(string Why)
 {
-	local PlayerController PC;
-
 	`log("Coop mission end (host): closing the co-op session (" $ Why $ "); frames=" $ `XCOMHISTORY.GetNumGameStates() @ "partials sent=" $ PartialSends, , 'X2TC');
-	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
-	if (PC != none)
-	{
-		// As the guest's LEAVE does: the game's own connection-error handling stays out.
-		PC.bIgnoreNetworkMessages = true;
-	}
 	if (bEndTurnIconDisabled)
 	{
 		class'X2TC_CoopTurnUI'.static.SetEndTurnIconEnabled(true);
@@ -3334,10 +3209,8 @@ function HostEndSession(string Why)
 		class'X2TC_CoopTurnUI'.static.HideBanner();
 	}
 	class'X2TC_CoopTurnUI'.static.SetStatusText("");
-	`XCOMNETMANAGER.Disconnect();
-	ReleaseNetworkData("host session closed", false);
-	DestroySteamGame("host session closed");
-	ResetSession();
+	// As the guest's LEAVE does: the game's own connection-error handling stays out.
+	TearDown("host session closed", true);
 	`log("Coop mission end (host): session closed; HOST works again in the next mission", , 'X2TC');
 }
 
@@ -3352,6 +3225,10 @@ static function LogTurnBegins(string Who, int FromFrame, int ToFrame)
 	local XComGameState_Player PlayerState;
 	local int Frame;
 
+	if (!class'X2TC_CoopFixes'.static.Verbose())
+	{
+		return; // 1.0.1: logging only; skip the frame walk too
+	}
 	History = `XCOMHISTORY;
 	for (Frame = Max(FromFrame, 0); Frame <= ToFrame && Frame < History.GetNumGameStates(); Frame++)
 	{
@@ -3397,7 +3274,6 @@ function OnAcceptedConnection(int ConnectionIdx)
 
 function OnConnectionClosed(int ConnectionIdx)
 {
-	local XComTacticalGRI TacticalGRI;
 	local X2TC_CoopReplayMgr Follower;
 
 	`log("Coop" @ RoleName() $ ": connection closed (connection" @ ConnectionIdx $ ")", , 'X2TC');
@@ -3406,11 +3282,7 @@ function OnConnectionClosed(int ConnectionIdx)
 	// session): tell the player and offer the way back to the main menu.
 	if (Role == eCoopRole_Guest && bFollowerInstalled)
 	{
-		TacticalGRI = XComTacticalGRI(class'WorldInfo'.static.GetWorldInfo().GRI);
-		if (TacticalGRI != none)
-		{
-			Follower = X2TC_CoopReplayMgr(TacticalGRI.ReplayMgr);
-		}
+		Follower = class'X2TC_CoopReplayMgr'.static.FindFollower();
 		if (bMissionEnded)
 		{
 			`log("Coop mission end (guest): the host closed the session after the mission (expected)", , 'X2TC');
@@ -3421,25 +3293,43 @@ function OnConnectionClosed(int ConnectionIdx)
 			// follows once its last animations finish (CheckMissionEnd).
 			`log("Coop mission end (guest): the host closed the session after the end frame; showing \"mission over\" when the replay is done", , 'X2TC');
 		}
+		else if (bClosingOnPurpose)
+		{
+			// 1.0.1: this PC left (LEAVE, or the map closing); no dialog on the way out.
+			`log("Coop guest: connection closed by this PC (leaving)", , 'X2TC');
+		}
 		else
 		{
 			`log("Coop guest: WARNING: the host disconnected during the mission (frames=" $ `XCOMHISTORY.GetNumGameStates() $ ")", , 'X2TC');
 			ShowGuestLeaveDialog("CO-OP: HOST DISCONNECTED", "The connection to the host was lost. Returning to main menu.");
 		}
 	}
-	if (Role == eCoopRole_Host && bGuestFollowing)
+	if (Role == eCoopRole_Host)
 	{
-		// The guest left; stop sending and play on alone.
+		HostPartnerGone();
+	}
+}
+
+// Host: the partner's connection closed. Stop sending and play on alone, and let the
+// partner rejoin this mission: owners, remembered assignments and the Steam session stay,
+// so a rejoining partner gets its soldiers back, and the next ping checks the version and
+// content again. 1.0.1: also when the partner left before its replay started (while it
+// was still receiving the mission); before, that case kept "history already sent" and
+// refused every rejoin.
+function HostPartnerGone()
+{
+	if (bGuestFollowing || bHistorySent)
+	{
+		`log("Coop host: the partner is gone (" $ (bGuestFollowing ? "it was following" : "before its replay started") $ "); partial history sends stopped, the mission goes on", , 'X2TC');
 		bGuestFollowing = false;
 		bPartialInFlight = false;
 		bMovePending = false;
 		bAbilityPending = false;
-		`log("Coop host: the guest is gone; partial history sends stopped, the mission goes on", , 'X2TC');
 		// The contexts sent so far point into this map; release them now (the server
-		// stays up). Without this, leaving the map after this case crashed.
+		// stays up). Without this, leaving the map afterwards crashed.
 		ReleaseNetworkData("the guest left", false);
-		// 0.9.8: HostTurnUI no longer runs, so undo its lock, banner and End Turn icon here
-		// (0.9.6 run: FRIENDLY ACTION stayed up and the host couldn't act or save).
+		// HostTurnUI no longer runs, so undo its lock, banner and End Turn icon here
+		// (otherwise FRIENDLY ACTION stays up and the host can't act or save).
 		bBannerShown = false;
 		if (bHostLocked)
 		{
@@ -3452,16 +3342,12 @@ function OnConnectionClosed(int ConnectionIdx)
 		}
 		UpdateBanner();
 		GetPacer().DropHeld("the partner left");
-		// 0.9.14: let the partner rejoin this mission. bHistorySent was only cleared by
-		// ResetSession, so every rejoin got "history already sent" (0.9.9 run). Owners,
-		// remembered assignments and the Steam session stay, so a rejoining partner gets
-		// its soldiers back; the next ping checks the version and content again.
 		bHistorySent = false;
-		bGuestReady = false;
-		bVersionMismatch = false;
-		bContentMismatch = false;
 		`log("Coop host: the partner can rejoin; a rejoin will get the whole mission again", , 'X2TC');
 	}
+	bGuestReady = false;
+	bVersionMismatch = false;
+	bContentMismatch = false;
 }
 
 // Both: log a gap between polls longer than HITCH_SECONDS (a freeze or a long
@@ -3486,12 +3372,12 @@ function LogHitch()
 
 // 0.9.4, guest: true while its last order (move or ability) has no result from the host
 // yet (no new frame since it was sent), for up to 15 s. A click in that time was the
-// double move (0.9.3 run: a repeat 4.2 s later got past the 3 s check) or a queued
+// double move (a repeat 4.2 s later got past the 3 s check) or a queued
 // action on a target that's gone; it's dropped, not sent.
 function bool GuestOrderPending(string What, int UnitID)
 {
-	// 0.9.8: 8 s (was 15): an order the host applied with no new frame (0.9.6 run, move 49)
-	// held the partner's next order that long. The clock restarts with each map, hence <= 0 too.
+	// 0.9.8: 8 s (was 15): an order the host applied with no new frame held the
+	// partner's next order that long. The clock restarts with each map, hence <= 0 too.
 	if (LastOwnActionTime <= 0 || class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - LastOwnActionTime > 8.0
 		|| class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds < LastOwnActionTime)
 	{
@@ -3510,12 +3396,11 @@ function bool GuestOrderPending(string What, int UnitID)
 function SendGuestMove(int UnitID, array<TTile> Tiles, int FramesNow)
 {
 	local array<byte> Params;
-	local int i;
 	local float Now;
 
-	// 0.8.8: the same move captured twice (0.8.8 run: moves 3/4, 5/6, 14/15, same unit
-	// and tile count under 1 s apart) made the soldier snap back and move again with its
-	// second action. A repeat to the same last tile within 3 s is dropped.
+	// 0.8.8: the same move captured twice (same unit and tile count, under 1 s apart)
+	// made the soldier snap back and move again with its second action. A repeat to the
+	// same last tile within 3 s is dropped.
 	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	if (GuestOrderPending("move", UnitID))
 	{
@@ -3534,13 +3419,7 @@ function SendGuestMove(int UnitID, array<TTile> Tiles, int FramesNow)
 	}
 
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(UnitID, Params);
-	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Tiles.Length, Params);
-	for (i = 0; i < Tiles.Length; i++)
-	{
-		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Tiles[i].X, Params);
-		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Tiles[i].Y, Params);
-		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Tiles[i].Z, Params);
-	}
+	AddTileParams(Tiles, Params);
 	`XCOMNETMANAGER.SendRemoteCommand(CMD_GUEST_MOVE, Params);
 	ClearReadySent();
 	LastOwnActionUnitID = UnitID;
@@ -3583,8 +3462,6 @@ function ClearMovingMark(int UnitID)
 	}
 }
 
-// Guest: send a captured ability (template, source, primary target, target locations)
-// to the host.
 // Hack routing: "CANCEL" or "reward option N".
 static function string HackOptionText(int Option)
 {
@@ -3633,8 +3510,7 @@ function GuestHoldHack(UIHackingScreen HackScreen, bool bMine)
 	HeldHackScanFrame = `XCOMHISTORY.GetNumGameStates();
 	// 0.9.10: from the hack's own frame. A hack enters the history only once it's finished,
 	// so the other player's hack and its result arrive in the same update; the result was
-	// already in the history and never checked (0.9.9 run, laptop-1 778.87: held from 852,
-	// result in 847-851).
+	// already in the history and never checked.
 	if (HackScreen.OriginalContext != none && HackScreen.OriginalContext.AssociatedState != none
 		&& HackScreen.OriginalContext.AssociatedState.HistoryIndex >= 0
 		&& HackScreen.OriginalContext.AssociatedState.HistoryIndex < HeldHackScanFrame)
@@ -3673,15 +3549,10 @@ function CheckHeldHackResult()
 	local XComGameStateHistory History;
 	local XComGameState GameState;
 	local XComGameStateContext_Ability AbilityContext;
-	local XComTacticalGRI TacticalGRI;
 	local X2TC_CoopReplayMgr Follower;
 	local int Frame, LastFrame;
 
-	TacticalGRI = XComTacticalGRI(class'WorldInfo'.static.GetWorldInfo().GRI);
-	if (TacticalGRI != none)
-	{
-		Follower = X2TC_CoopReplayMgr(TacticalGRI.ReplayMgr);
-	}
+	Follower = class'X2TC_CoopReplayMgr'.static.FindFollower();
 	if (Follower == none || bHeldHackResultSeen)
 	{
 		return;
@@ -3752,7 +3623,7 @@ function ReleaseHeldHack(string Why)
 	`log("Coop hack (guest): hack screen released (" $ Why $ ")", , 'X2TC');
 	// 0.9.9: the screen's OnInit timer sets "hack UI busy" 3.3 s after it opens (Highlander
 	// UIHackingScreen.uc L190, L231-240). A release before then left the flag on for good,
-	// so the mouse no longer moved the cursor (0.9.8 run, from 2430 s). The game's own
+	// so the mouse no longer moved the cursor. The game's own
 	// cancel clears the same timer (L420).
 	if (class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_HACK_ROUTING))
 	{
@@ -3990,7 +3861,6 @@ function HostDriveHack()
 {
 	local UIHackingScreen HackScreen;
 	local XComGameStateHistory History;
-	local XComGameStateContext_Ability ResultContext;
 	local float Now;
 	local int Option;
 
@@ -4065,13 +3935,14 @@ function HostDriveHack()
 	bHostHackDriven = true;
 	HostHackDrivenTime = Now;
 	History = `XCOMHISTORY;
-	ResultContext = XComGameStateContext_Ability(History.GetGameStateFromHistory(History.GetNumGameStates() - 1).GetContext());
-	if (ResultContext != none)
-	{
-		`log("Coop hack (host): submitted" @ ResultContext.InputContext.AbilityTemplateName @ "(roll" @ ResultContext.ResultContext.StatContestResult $ "), frames now" @ History.GetNumGameStates(), , 'X2TC');
-	}
+	// 1.0.1: the hack's result is a latent submission that lands later, so the newest frame
+	// here isn't it (the old line logged an unrelated "StandardMove (roll 0)"). The roll
+	// shows on the partner's "showing the host's roll" line.
+	`log("Coop hack (host): hack started on the hidden screen; its result follows in a later frame (frames now" @ History.GetNumGameStates() $ ")", , 'X2TC');
 }
 
+// Guest: send a captured ability (template, source, primary target, target locations)
+// to the host.
 function SendGuestAbility(XComGameStateContext_Ability AbilityContext, int FramesNow)
 {
 	local array<byte> Params;
@@ -4102,13 +3973,7 @@ function SendGuestAbility(XComGameStateContext_Ability AbilityContext, int Frame
 	{
 		PathTiles = AbilityContext.InputContext.MovementPaths[0].MovementTiles;
 	}
-	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(PathTiles.Length, Params);
-	for (i = 0; i < PathTiles.Length; i++)
-	{
-		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(PathTiles[i].X, Params);
-		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(PathTiles[i].Y, Params);
-		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(PathTiles[i].Z, Params);
-	}
+	AddTileParams(PathTiles, Params);
 	`XCOMNETMANAGER.SendRemoteCommand(CMD_GUEST_ABILITY, Params);
 	ClearReadySent();
 	LastOwnActionUnitID = AbilityContext.InputContext.SourceObject.ObjectID;
@@ -4124,7 +3989,6 @@ function ReceiveGuestAbility(array<byte> RawParams)
 	local array<byte> Params;
 	local int i, Count;
 	local vector Loc;
-	local TTile Tile;
 
 	if (bAbilityPending)
 	{
@@ -4146,15 +4010,7 @@ function ReceiveGuestAbility(array<byte> RawParams)
 		PendingAbilityLocations.AddItem(Loc);
 	}
 	// 0.9.13: the aiming's movement path (count 0 when none).
-	Count = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
-	PendingAbilityPathTiles.Length = 0;
-	for (i = 0; i < Count; i++)
-	{
-		Tile.X = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
-		Tile.Y = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
-		Tile.Z = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
-		PendingAbilityPathTiles.AddItem(Tile);
-	}
+	GetTileParams(Params, PendingAbilityPathTiles);
 
 	AbilitiesReceived++;
 	bAbilityPending = true;
@@ -4176,43 +4032,21 @@ function TryApplyGuestAbility()
 	local GameRulesCache_Unit UnitCache;
 	local AvailableAction Action;
 	local int i, ActionIndex, TargetIndex, FramesBefore;
-	local string BusyReason;
+	local string BusyReason, Refusal;
 	local XComGameState_Ability AbilityState;
 	local AvailableTarget AreaTarget;
 	local array<TTile> UsePath;
 
 	Rules = `TACTICALRULES;
 	UnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(PendingAbilitySourceID));
-	if (UnitState == none || UnitState.GetTeam() != eTeam_XCom || UnitState.IsDead())
+	Refusal = GuestOrderRefusal(UnitState, PendingAbilitySourceID);
+	if (Refusal != "")
 	{
-		RefuseGuestAbility("unit" @ PendingAbilitySourceID @ "is not a living XCOM unit");
-		return;
-	}
-	if (OwnershipOn() && class'X2TC_CoopOwnership'.static.GetOwner(UnitState) != class'X2TC_CoopOwnership'.const.OWNER_GUEST)
-	{
-		`log("Coop rejected: unit" @ PendingAbilitySourceID @ "is P1's, action from P2", , 'X2TC');
-		RefuseGuestAbility("unit" @ PendingAbilitySourceID @ "belongs to P1");
-		return;
-	}
-	if (CurrentTurnTeam() != eTeam_XCom)
-	{
-		RefuseGuestAbility("not XCOM's turn (" $ CurrentTurnText() $ ")");
+		RefuseGuestAbility(Refusal);
 		return;
 	}
 
-	BusyReason = "";
-	if (Rules == none)
-	{
-		BusyReason = "no tactical ruleset";
-	}
-	else if (Rules.BuildingLatentGameState)
-	{
-		BusyReason = "ruleset building a game state";
-	}
-	else if (class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
-	{
-		BusyReason = "visualizer busy";
-	}
+	BusyReason = HostBusyReason();
 	if (BusyReason != "")
 	{
 		if (Seconds - PendingAbilitySecond >= MOVE_RETRY_SECONDS)
@@ -4339,7 +4173,7 @@ function TryApplyGuestAbility()
 // exit cover get no framing camera at all (X2Action_ExitCover). In co-op the host isn't
 // looking at the partner's soldier (its camera didn't go to the partner's Overdrive), so
 // for those abilities look at it for 1.5 s. Fix
-// switch: "Host camera looks at partner's actions".
+// switch: "Camera: host looks at the partner's actions".
 function HostLookAtPartnerAbility(name AbilityName, int SourceUnitID)
 {
 	local X2AbilityTemplate Template;
@@ -4378,8 +4212,6 @@ function RefuseGuestAbility(string Reason)
 function ReceiveGuestMove(array<byte> RawParams)
 {
 	local array<byte> Params;
-	local int i, Count;
-	local TTile Tile;
 
 	if (bMovePending)
 	{
@@ -4389,20 +4221,12 @@ function ReceiveGuestMove(array<byte> RawParams)
 
 	Params = RawParams;
 	PendingMoveUnitID = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
-	Count = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
-	PendingMoveTiles.Length = 0;
-	for (i = 0; i < Count; i++)
-	{
-		Tile.X = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
-		Tile.Y = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
-		Tile.Z = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
-		PendingMoveTiles.AddItem(Tile);
-	}
+	GetTileParams(Params, PendingMoveTiles);
 
 	MovesReceived++;
 	bMovePending = true;
 	PendingMoveSecond = Seconds;
-	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host: guest move" @ MovesReceived @ "received (unit" @ PendingMoveUnitID $ "," @ Count @ "tiles)", , 'X2TC');
+	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host: guest move" @ MovesReceived @ "received (unit" @ PendingMoveUnitID $ "," @ PendingMoveTiles.Length @ "tiles)", , 'X2TC');
 	ClearGuestReady("the partner acted again");
 	TryApplyGuestMove();
 }
@@ -4412,38 +4236,25 @@ function ReceiveGuestMove(array<byte> RawParams)
 // use), if it's XCOM's turn and nothing is busy; waits up to MOVE_RETRY_SECONDS.
 function TryApplyGuestMove()
 {
-	local X2TacticalGameRuleset Rules;
 	local XComGameState_Unit UnitState;
 	local XComTacticalController TacticalController;
 	local XGUnit UnitVisualizer;
 	local array<PathingInputData> Paths;
 	local PathingInputData Path;
-	local string BusyReason;
+	local string BusyReason, Refusal;
 	local int FramesBefore;
 	local TTile Destination;
 
-	Rules = `TACTICALRULES;
 	UnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(PendingMoveUnitID));
-
-	if (UnitState == none || UnitState.GetTeam() != eTeam_XCom || UnitState.IsDead())
+	Refusal = GuestOrderRefusal(UnitState, PendingMoveUnitID);
+	if (Refusal != "")
 	{
-		RefuseGuestMove("unit" @ PendingMoveUnitID @ "is not a living XCOM unit");
-		return;
-	}
-	if (OwnershipOn() && class'X2TC_CoopOwnership'.static.GetOwner(UnitState) != class'X2TC_CoopOwnership'.const.OWNER_GUEST)
-	{
-		`log("Coop rejected: unit" @ PendingMoveUnitID @ "is P1's, action from P2", , 'X2TC');
-		RefuseGuestMove("unit" @ PendingMoveUnitID @ "belongs to P1");
-		return;
-	}
-	if (CurrentTurnTeam() != eTeam_XCom)
-	{
-		RefuseGuestMove("not XCOM's turn (" $ CurrentTurnText() $ ")");
+		RefuseGuestMove(Refusal);
 		return;
 	}
 	if (PendingMoveTiles.Length == 1)
 	{
-		// A destination only (the guest's MOVE TO CURSOR): the host builds the path
+		// A destination only (the guest's M key, X2TC_CoopInput): the host builds the path
 		// with the game's path solver, limited to the unit's range (X2PathSolver.BuildPath
 		// L77, as the AI does, X2AIBTDefaultActions.uc L1250).
 		Destination = PendingMoveTiles[0];
@@ -4461,19 +4272,7 @@ function TryApplyGuestMove()
 		return;
 	}
 
-	BusyReason = "";
-	if (Rules == none)
-	{
-		BusyReason = "no tactical ruleset";
-	}
-	else if (Rules.BuildingLatentGameState)
-	{
-		BusyReason = "ruleset building a game state";
-	}
-	else if (class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
-	{
-		BusyReason = "visualizer busy";
-	}
+	BusyReason = HostBusyReason();
 	if (BusyReason != "")
 	{
 		if (Seconds - PendingMoveSecond >= MOVE_RETRY_SECONDS)
@@ -4517,8 +4316,7 @@ function TryApplyGuestMove()
 // L1189-1213); the guest's moves went through GameStateMoveUnit with the mover's path
 // only, so a partner's SPARK's BIT stopped following and fired rockets from where it was
 // left. Add the same paths here: to the mover's last tile, raised by the unit's offset
-// for its attached cosmetic unit, built by the path solver. Fix switch: "BIT and Gremlin
-// follow partner's moves".
+// for its attached cosmetic unit, built by the path solver. Fix switch: "Partner: BIT and Gremlin follow moves".
 function AddAttachedUnitPaths(XComGameState_Unit MovingUnit, array<TTile> MoverTiles, out array<PathingInputData> Paths)
 {
 	local array<XComGameState_Unit> AttachedUnits;
@@ -4557,6 +4355,81 @@ function AddAttachedUnitPaths(XComGameState_Unit MovingUnit, array<TTile> MoverT
 		Paths.AddItem(PathData);
 		if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host: attached unit" @ AttachedUnits[i].ObjectID @ "follows unit" @ MovingUnit.ObjectID @ "(" $ TilePath.Length @ "tiles, from" @ class'X2TC_CoopReplayMgr'.static.TileText(AttachedUnits[i].TileLocation) $ ")", , 'X2TC');
 	}
+}
+
+// Tiles as command params: the count, then X, Y, Z per tile (partner moves and ability
+// paths).
+static function AddTileParams(array<TTile> Tiles, out array<byte> Params)
+{
+	local int i;
+
+	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Tiles.Length, Params);
+	for (i = 0; i < Tiles.Length; i++)
+	{
+		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Tiles[i].X, Params);
+		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Tiles[i].Y, Params);
+		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Tiles[i].Z, Params);
+	}
+}
+
+// Reads what AddTileParams wrote.
+static function GetTileParams(out array<byte> Params, out array<TTile> Tiles)
+{
+	local int i, Count;
+	local TTile Tile;
+
+	Count = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+	Tiles.Length = 0;
+	for (i = 0; i < Count; i++)
+	{
+		Tile.X = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+		Tile.Y = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+		Tile.Z = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+		Tiles.AddItem(Tile);
+	}
+}
+
+// Host: why the partner's order for this unit is refused, or "". The same checks for
+// moves and abilities: a living XCOM unit, the partner's own while ownership is on,
+// and XCOM's turn.
+function string GuestOrderRefusal(XComGameState_Unit UnitState, int UnitID)
+{
+	if (UnitState == none || UnitState.GetTeam() != eTeam_XCom || UnitState.IsDead())
+	{
+		return "unit" @ UnitID @ "is not a living XCOM unit";
+	}
+	if (OwnershipOn() && class'X2TC_CoopOwnership'.static.GetOwner(UnitState) != class'X2TC_CoopOwnership'.const.OWNER_GUEST)
+	{
+		`log("Coop rejected: unit" @ UnitID @ "is P1's, action from P2", , 'X2TC');
+		return "unit" @ UnitID @ "belongs to P1";
+	}
+	if (CurrentTurnTeam() != eTeam_XCom)
+	{
+		return "not XCOM's turn (" $ CurrentTurnText() $ ")";
+	}
+	return "";
+}
+
+// Host: what keeps the partner's order waiting, or "" (no ruleset, a game state being
+// built, or the visualizer busy).
+function string HostBusyReason()
+{
+	local X2TacticalGameRuleset Rules;
+
+	Rules = `TACTICALRULES;
+	if (Rules == none)
+	{
+		return "no tactical ruleset";
+	}
+	if (Rules.BuildingLatentGameState)
+	{
+		return "ruleset building a game state";
+	}
+	if (class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+	{
+		return "visualizer busy";
+	}
+	return "";
 }
 
 function RefuseGuestMove(string Reason)
@@ -4602,15 +4475,8 @@ function LeaveAsGuest()
 	local PlayerController PC;
 
 	`log("Coop guest: LEAVE clicked (frames=" $ `XCOMHISTORY.GetNumGameStates() $ ", moves sent=" $ MovesSent $ ")", , 'X2TC');
+	TearDown("guest left", true);
 	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
-	if (PC != none)
-	{
-		PC.bIgnoreNetworkMessages = true;
-	}
-	`XCOMNETMANAGER.Disconnect();
-	ReleaseNetworkData("guest left", false);
-	DestroySteamGame("guest left");
-	ResetSession();
 	`log("Coop guest: disconnected; opening the main menu:" @ LEAVE_MAP_COMMAND, , 'X2TC');
 	if (PC != none)
 	{
@@ -4621,8 +4487,8 @@ function LeaveAsGuest()
 // Back to "no session", so JOIN works again. The delegates stay registered.
 // 0.8.7: clears the game's pending online-check callback (XComMCP.OnEventCompleted), as
 // the game's own lost-connection code does (XComTacticalController.uc L3085, L3105).
-// Guess from the 0.8.5 run: the callback outlived the tactical controller and crashed
-// the partner ~1 s after the main menu loaded ("Failed to find function None in XComMCP").
+// Guess: the callback outlived the tactical controller and crashed the partner ~1 s
+// after the main menu loaded ("Failed to find function None in XComMCP").
 static function ClearMcpCallback(string Why)
 {
 	if (`XENGINE != none && `XENGINE.MCPManager != none)
@@ -4654,10 +4520,25 @@ function X2TC_CoopNarrativeSync GetNarrSync()
 
 function ResetSession()
 {
+	local PlayerController PC;
+
 	ClearMcpCallback("session reset");
+	// 1.0.1: stop this session's timers (they used to run on, doing nothing, until the
+	// map unloaded). A new session starts them again (StartTimer).
+	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
+	if (PC != none)
+	{
+		PC.ClearTimer(nameof(Poll), self);
+		PC.ClearTimer(nameof(FastSend), self);
+	}
 	Role = eCoopRole_None;
 	bHistoryRequested = false;
 	bHistorySent = false;
+	bClosingOnPurpose = false;
+	HackWatchLockedName = '';
+	LastTurnTeam = eTeam_None;
+	MovesReceived = 0;
+	AbilitiesReceived = 0;
 	bLoadingMission = false;
 	bMissionTimerStarted = false;
 	bFollowerInstalled = false;
@@ -4685,10 +4566,6 @@ function ResetSession()
 	bOwnershipOn = true;
 	bPartnerMayEndTurn = false;
 	bPartnerMayEdit = false;
-	bNewFramesSync = false;
-	NewFramesReceived = 0;
-	NewFramesMisplaced = 0;
-	bNewFramesFallback = false;
 	LastOwnActionTime = 0;  // 0.9.8: the clock restarts with each map
 	LastOwnActionFrames = 0;
 	DroppedMoveUnitID = 0;

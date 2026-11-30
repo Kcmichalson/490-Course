@@ -1,11 +1,11 @@
 //---------------------------------------------------------------------------------------
 //  X2TacticalCoop: X2TC_CoopNarrativeSync
 //
-//  What it changes (0.8.9, research/chosen-partner.md, causes 1 and 2):
+//  What it changes (0.8.9): the two reasons the Chosen's scenes didn't play on the partner.
 //  1. Partner: streams the cinematic maps of units it hasn't seen yet, as the host's
 //     game does for a unit created mid-mission. Without them the Chosen's reveal
-//     (teleport, name card, opening taunt) has no matinee ("No matinees found for
-//     prefix CIN_ChosenHunter_Reveal" in the 0.8.5 partner log). Chosen maps load
+//     (teleport, name card, opening taunt) has no matinee (the partner logs "No
+//     matinees found for prefix CIN_ChosenHunter_Reveal"). Chosen maps load
 //     blocking, so they're there before the reveal frame replays.
 //  2. Host: names each dynamic narrative (Chosen taunts) it picked, by frame. Partner:
 //     puts the same line back into that frame's narrative manager, whose lists are

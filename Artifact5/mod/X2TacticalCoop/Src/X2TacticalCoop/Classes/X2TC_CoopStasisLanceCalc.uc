@@ -5,7 +5,7 @@
 //  single-player chance. The stock calc adds its base chance (70) only when the engine doesn't report
 //  multiplayer (X2AbilityToHitCalc_StasisLance.uc L81), so once connected the chance is 0
 //  except on Captains and Codices (100, RollForAbilityHit L38-46).
-//  While a co-op session is on and the switch "Skulljack chance as in single player" is
+//  While a co-op session is on and the switch "Rules: Skulljack chance as in single player" is
 //  on, GetHitChance takes the single-player branch (L81-105, the base chance only, as in
 //  the stock code). Otherwise it is the stock function.
 //  Swapped in at start-up (SwapIntoTemplates, called from the mod's DLC info) only where an

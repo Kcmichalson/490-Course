@@ -1,11 +1,11 @@
 //---------------------------------------------------------------------------------------
 //  X2TacticalCoop: X2TC_CoopLagLog
 //
-//  What it changes: nothing in the game. It times each history update the host sends to
-//  the partner and writes one compact line per update on each PC, plus a summary at the
-//  end of each alien turn, so a long mission shows which stage makes the partner's
-//  screen fall behind.
-//  no lag changes in 0.8.3, logging only -- Kc
+//  What it changes: it times each history update the host sends to the partner and
+//  writes a summary at the end of each alien turn on each PC (and, with Verbose log on,
+//  one line per update), so a long mission shows which stage makes the partner's screen
+//  fall behind. Its "behind" measure is load-bearing: each sample hands it to
+//  X2TC_CoopCatchUp (the game's fast mode), which hands it to X2TC_CoopSkipAhead.
 //    - Host line (at the acknowledgment): wait (new frames ready -> send), build (the
 //      native SendPartialHistory call), size, rtt (send end -> acknowledgment).
 //    - Partner line: arrive (host send end -> the partner's history handler, in host
@@ -21,16 +21,6 @@
 //      (X2Action.uc L32). GetNodesOfType(..., class'X2Action', ...) found no nodes, so
 //      backlog/behind read 0 (guess: it matches the exact class only). Seconds print as
 //      "1.25s", not float text like "0.0000s".
-//    - Host "net" part of each H line (the ~210 KB/s cap): the history goes out in bunches
-//      of about 600 bytes from the network manager's own tick (OutGameData, PendingState;
-//      XComGameStateNetworkManager.uc L33-58, L65). Each host frame counts the bunches
-//      still "not handled" (guess: not yet sent) and "sent" (guess: sent, not yet
-//      acknowledged): bunches per frame avg/max, the most in flight, the host's frame time,
-//      and how long the queue took to empty. Bunches per frame steady while frame time
-//      changes = a per-tick quota; bunches per second steady = a rate limit.
-//    - One "Coop net settings" line per session on each PC: the net drivers' rate settings
-//      in effect, read with the read-only "get" command, and this player's net speeds
-//      (Engine\Classes\Player.uc L15-16). Read only; nothing is set.
 //    - The per-update H and G lines are Verbose log lines; the summaries always log.
 //
 //  Relies on (paths in Development\SrcOrig):
@@ -39,7 +29,6 @@
 //    XComGame\Classes\XComGameStateVisualizationMgr.uc (VisualizationTree L117)
 //    XComGame\Classes\X2Action.uc                    (ChildActions L32, CurrentHistoryIndex L34,
 //                                                     bCompleted L55)
-//    Engine\Classes\Actor.uc                         (ConsoleCommand L1699)
 //---------------------------------------------------------------------------------------
 
 class X2TC_CoopLagLog extends Object dependson(XComGameStateNetworkManager);
@@ -110,12 +99,6 @@ var string LastOldestAction;
 var bool bSummaryDue;  // an XCOM update came after alien ones; log once the screen catches up
 var CoopStat GArrive, GLoad, GTransit, GBuild, GKB, GBacklog, GBehind;
 var string PeakBehindAction;
-
-// Host: the bunch queue while an update drains.
-var bool bDrainActive;
-var int DrainLastNotHandled;   // -1 = no sample yet
-var int DrainTicks, DrainBunches, DrainPeak, WindowPeak, DrainFrameMs, DrainDoneMs, DrainStartMs, LastHostTickMs;
-var bool bNetSettingsLogged;
 
 // ---- Clock ----
 
@@ -219,17 +202,6 @@ function HostSent(int Seq, int ToFrames, int Bytes, int StartMs, bool bAlien, ou
 	U.WaitMs = Max(DiffMs(StartMs, U.ReadyHostMs), 0);
 	U.SentHostMs = EndMs;
 	PendingSinceMs = -1;
-	// Count this update's bunches as they leave.
-	bDrainActive = true;
-	DrainLastNotHandled = -1;
-	DrainTicks = 0; DrainBunches = 0; DrainPeak = 0; WindowPeak = 0; DrainFrameMs = 0; DrainDoneMs = -1;
-	DrainStartMs = EndMs;
-	LastHostTickMs = EndMs;
-	if (!bNetSettingsLogged)
-	{
-		bNetSettingsLogged = true;
-		LogNetSettings("host");
-	}
 	HostUpdates.AddItem(U);
 	if (HostUpdates.Length > KEEP_UPDATES)
 	{
@@ -264,7 +236,7 @@ function HostAcked(int GuestFrames)
 	U = HostUpdates[i];
 	HostUpdates.Remove(0, i + 1);
 	RttMs = DiffMs(NowMs(), U.SentHostMs);
-	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop lag H #" $ U.Seq @ "f" $ U.ToFrames @ (U.bAlien ? "alien" : "xcom") @ (U.Bytes / 1024) $ "KB wait" @ U.WaitMs @ "build" @ U.BuildMs @ "rtt" @ RttMs @ "|" @ DrainText(), , 'X2TC');
+	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop lag H #" $ U.Seq @ "f" $ U.ToFrames @ (U.bAlien ? "alien" : "xcom") @ (U.Bytes / 1024) $ "KB wait" @ U.WaitMs @ "build" @ U.BuildMs @ "rtt" @ RttMs, , 'X2TC');
 	if (U.bAlien)
 	{
 		AddStat(HWait, U.WaitMs);
@@ -281,99 +253,6 @@ function HostSummary()
 	HBuild.Count = 0; HBuild.Total = 0; HBuild.Peak = 0;
 	HRtt.Count = 0; HRtt.Total = 0; HRtt.Peak = 0;
 	HKB.Count = 0; HKB.Total = 0; HKB.Peak = 0;
-}
-
-// Host: from the visual watcher's tick. Counts the bunches that left since the last
-// frame while an update drains.
-function HostTick()
-{
-	local XComGameStateNetworkManager NetworkMgr;
-	local int i, NotHandled, InFlight, Now, Left;
-
-	if (!bDrainActive)
-	{
-		return;
-	}
-	NetworkMgr = `XCOMNETMANAGER;
-	if (NetworkMgr == none)
-	{
-		return;
-	}
-	for (i = 0; i < NetworkMgr.OutGameData.Length; i++)
-	{
-		if (NetworkMgr.OutGameData[i].PendingState == ePDS_NotHandled)
-		{
-			NotHandled++;
-		}
-		else if (NetworkMgr.OutGameData[i].PendingState == ePDS_Sent)
-		{
-			InFlight++;
-		}
-	}
-	Now = NowMs();
-	if (DrainLastNotHandled >= 0)
-	{
-		Left = Max(DrainLastNotHandled - NotHandled, 0);
-		DrainTicks++;
-		DrainBunches += Left;
-		DrainPeak = Max(DrainPeak, Left);
-		DrainFrameMs += Max(DiffMs(Now, LastHostTickMs), 0);
-	}
-	WindowPeak = Max(WindowPeak, InFlight);
-	DrainLastNotHandled = NotHandled;
-	LastHostTickMs = Now;
-	if (NotHandled == 0 && DrainTicks > 0)
-	{
-		// Queue empty: keep the numbers for the H line at the acknowledgment.
-		bDrainActive = false;
-		DrainDoneMs = DiffMs(Now, DrainStartMs);
-	}
-}
-
-// "net 96b/14f per frame 7/10 in flight 40 frame 16ms empty 520ms".
-function string DrainText()
-{
-	if (DrainTicks == 0)
-	{
-		return "net -";
-	}
-	return "net" @ DrainBunches $ "b/" $ DrainTicks $ "f per frame" @ (DrainBunches / DrainTicks) $ "/" $ DrainPeak
-		@ "in flight" @ WindowPeak @ "frame" @ (DrainFrameMs / DrainTicks) $ "ms empty" @ (DrainDoneMs >= 0 ? string(DrainDoneMs) $ "ms" : "no");
-}
-
-// The rate settings in effect on this PC, read only ("get" changes nothing), once
-// per session.
-function LogNetSettings(string Who)
-{
-	local PlayerController PC;
-	local string Text;
-
-	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
-	if (PC == none)
-	{
-		return;
-	}
-	Text = "tcp:" @ GetSetting(PC, "IpDrv.TcpNetDriver");
-	Text @= "| steam:" @ GetSetting(PC, "OnlineSubsystemSteamworks.IpNetDriverSteamworks");
-	if (PC.Player != none)
-	{
-		Text @= "| player: current" @ PC.Player.CurrentNetSpeed @ "lan" @ PC.Player.ConfiguredLanSpeed @ "internet" @ PC.Player.ConfiguredInternetSpeed;
-	}
-	`log("Coop net settings (" $ Who $ "):" @ Text, , 'X2TC');
-}
-
-// One line (the answers end in line breaks), and no LanServerMaxTickRate ("Unrecognized
-// property" in this build).
-static function string GetSetting(PlayerController LocalPC, string DriverClass)
-{
-	return "max client" @ OneLine(LocalPC.ConsoleCommand("get" @ DriverClass @ "MaxClientRate", false))
-		@ "max internet" @ OneLine(LocalPC.ConsoleCommand("get" @ DriverClass @ "MaxInternetClientRate", false))
-		@ "tick" @ OneLine(LocalPC.ConsoleCommand("get" @ DriverClass @ "NetServerMaxTickRate", false));
-}
-
-static function string OneLine(string Text)
-{
-	return Repl(Repl(Text, Chr(13), ""), Chr(10), "");
 }
 
 // The partner's time ping: answer with its clock and this PC's.
@@ -534,11 +413,6 @@ function TryLogUpdate(int i)
 		return;
 	}
 	GuestUpdates[i].bLogged = true;
-	if (!bNetSettingsLogged)
-	{
-		bNetSettingsLogged = true;
-		LogNetSettings("partner");
-	}
 	// A new alien turn closes the last one if its summary is still waiting.
 	if (U.bAlien && bSummaryDue)
 	{

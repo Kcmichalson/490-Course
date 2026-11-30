@@ -95,6 +95,11 @@ static function CheckObjects(string Why, bool bDetail)
 	local int i, Total, Mismatched, NoState, Hackable, Lines;
 	local string Text, HackList;
 
+	// 1.0.1: every line below is Verbose-only, so skip the walk too when it's off.
+	if (!class'X2TC_CoopFixes'.static.Verbose())
+	{
+		return;
+	}
 	World = class'WorldInfo'.static.GetWorldInfo();
 	History = `XCOMHISTORY;
 	if (World == none || History == none)

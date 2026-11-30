@@ -4,7 +4,7 @@
 //  What it changes (0.9.2, Kc's request): a one-line connection status in the top right
 //  of both players' screens (joining, connecting, receiving, joined, disconnected), so
 //  nobody waits without knowing what's happening. 0.9.3: the anchored message manager
-//  showed nothing on the main menu (0.9.2 run), so this is now the mod's own text on
+//  showed nothing on the main menu, so this is now the mod's own text on
 //  whatever screen is on top; a new status moves it to the current screen. Finished
 //  states remove themselves after a few seconds.
 //

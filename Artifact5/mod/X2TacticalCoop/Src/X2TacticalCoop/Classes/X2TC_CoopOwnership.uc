@@ -148,7 +148,7 @@ static function bool PlayerHasActions(int Owner)
 // A living XCOM-team unit on the board that isn't a soldier (a rescued VIP or civilian, a
 // mind-controlled enemy...). These have no owner value, so they are the host's (P1). If
 // only soldiers were counted when deciding whether the host still had actions, the host
-// could move a VIP with the FRIENDLY ACTION banner up. Not on the squad screen. Fix switch: "VIPs and civilians count as the host's".
+// could move a VIP with the FRIENDLY ACTION banner up. Not on the squad screen. Fix switch: "Rules: VIPs and civilians are the host's".
 static function bool IsHostOnlyUnit(XComGameState_Unit UnitState)
 {
 	return class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_VIP_HOST)
@@ -186,7 +186,7 @@ static function bool UnitCanAct(XComGameState_Unit UnitState)
 	// 0-cost placeholder), so a bound soldier with its action points "could act". Use the
 	// game's own rule, which the controller uses for selection: not bound, not panicked, and
 	// an input-triggered ability available (X2TacticalGameRuleset.UnitHasActionsAvailable,
-	// SDK L4186; Highlander L4526-4556). Fix switch: "Can-act check uses the game's rule".
+	// SDK L4186; Highlander L4526-4556). Fix switch: "Partner: can-act check uses the game's rule".
 	if (Rules != none && class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_CAN_ACT))
 	{
 		return Rules.UnitHasActionsAvailable(UnitState);
@@ -209,6 +209,10 @@ static function LogSquadState(string Why)
 	local string Effects;
 	local int i, j;
 
+	if (!class'X2TC_CoopFixes'.static.Verbose())
+	{
+		return; // 1.0.1: logging only; skip the string building too
+	}
 	GetSquad(Squad);
 	for (i = 0; i < Squad.Length; i++)
 	{

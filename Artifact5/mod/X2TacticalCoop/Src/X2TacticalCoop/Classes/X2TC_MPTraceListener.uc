@@ -1,7 +1,7 @@
 //---------------------------------------------------------------------------------------
 //  X2TacticalCoop: X2TC_MPTraceListener
 //
-//  What it changes: nothing in the game. Diagnostics for M2. The game
+//  What it changes: nothing in the game. Diagnostics from the multiplayer-shell tests. The game
 //  suppresses its own multiplayer log categories, so this listener writes X2TC lines to
 //  Launch.log that show how far the multiplayer flow got:
 //    - every screen that opens: its class, and the class of the current game mode;
@@ -9,7 +9,8 @@
 //    - the multiplayer main menu: the values two games compare before they connect
 //      (package, DLC, mod and INI hashes, the developer-console flag) and the names of
 //      the installed mods and DLC.
-//  It logs every screen in the game, so narrow or remove it once M2 is decided.
+//  With Verbose log on only. Co-op no longer opens the multiplayer shell; this class goes
+//  in 1.0.2.
 //
 //  Relies on (paths in Development\SrcOrig):
 //    XComGame\Classes\UIScreenListener.uc    (ScreenClass, OnInit)

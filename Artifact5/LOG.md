@@ -9380,3 +9380,66 @@ followed until the partner joined.
     - The cleanup: the greps and the syntax check above.
     - The proofs: greps over Artifact5, the LOG.md lines they cite, the
       local/release file dates, and the x2proj (it lists no sources).
+
+### 2026-11-30 — Session 9 (laptop): 1.0.1 regression plan (draft, no code)
+- **Planned:** plans/regression-101-plan.md, a full regression run for
+  1.0.1 that also targets every open question. Saved on Kc's request;
+  **not approved yet** (five questions at its end).
+  - Five matches: two full (a campaign mission with Verbose on; a Skirmish
+    against the Lost and MECs with Verbose off), a short leave-and-rejoin
+    match, an optional Steam match with a friend, and a join-only version
+    check (Workshop 1.0.0 against local 1.0.1).
+  - Plus an Avenger save loaded without the mod, and the Workshop
+    load-path check after the re-upload.
+- **Found while planning (from the code, no test):**
+  - 1.0.1 writes the "Coop sync ... turn begin" lines only with Verbose on
+    (X2TC_CoopSession L3248, L3252), so the SPEC M4 same-turn check needs
+    Verbose ticked on both PCs. Match 1 does that.
+  - The "Flanking (co-op)" and "Suppression (co-op)" lines aren't gated
+    (X2TC_CoopRulesEffect L74, L99).
+  - Both PCs run the Workshop copy since 2026-11-29. The plan switches
+    them to the local build in AML first, and keeps the subscription for
+    Match 5.
+- **Laptop:** the game is at C:\Program Files (x86)\Steam\steamapps\common\XCOM 2
+  (Kc). buildid 8270065, read 2026-11-30.
+- **Open items:** collected by a read-only Explore agent over all of
+  LOG.md, plus research/code-audit-1.0.md, release/known-issues.md and
+  plans/m4-plan.md. I checked 10 of its line citations; all matched.
+- **Changed:** plans/regression-101-plan.md (new), this entry. No code.
+- **Checks:** not applicable (a test plan). Every tool call is in
+  tool-log/2026-11-30.jsonl.
+- **Session 9 prompt log:**
+  - **Prompt:** "New session. Read CLAUDE.md, SPEC.md, the end of LOG.md
+    (Session 8, from "1.0.1 written") and plans/patch-101-plan.md.
+    Summarize in a few lines where the project stands and what 1.0.1
+    changed. I'm on laptop for this instance."
+    - **Provided:** a summary in chat. No files changed.
+  - **Prompt:** "This will be a comprehensive test then to close every
+    possible open question that still remains and to test if the current
+    changes cause any issues. [...] You may request up to five seperate
+    matches though I would prefer to only play through two to completion
+    at most. Save it to a plan so the PC can reference it later"
+    - **Provided:** plans/regression-101-plan.md and this entry.
+  - **Prompt (mid-task):** "The game is installed on the C drive in the
+    deafult location."
+    - **Provided:** read the laptop's build ID there (8270065) and put
+      both PCs' paths in the plan.
+  - **Prompt (mid-task):** "Out of curiosity, are your subtask agents
+    still beholden to the restrictions I give you personally?"
+    - **Provided:** an answer in chat. The permission rules and the
+      tool-log hook cover a subagent's calls: today's tool-log had 20 Grep
+      lines and I made 2. Its lines carry no agent tag. A subagent doesn't
+      see this conversation, only the brief I write, and I check its
+      report before using it.
+  - **Misreads / rule breaks:**
+    - Three Bash commands used `cd` and moved the session's folder; later
+      commands use absolute paths (CLAUDE.md: avoid compound `cd`).
+    - Two read-only commands bundled more than one check (the game-folder
+      listing with the build-ID grep; the build-task listing with two
+      LOG.md greps). None ran git or changed a file.
+    - CLAUDE.md saves plans in plans/ once approved. This one is saved
+      before approval because Kc asked; its header says "not yet
+      approved".
+  - **How It Was Verified:** not applicable (no fix). The plan's log
+    lines were checked against the 1.0.1 source with Grep; the agent's
+    citations by reading the cited LOG.md lines.

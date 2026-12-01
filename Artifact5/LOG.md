@@ -9991,3 +9991,72 @@ plans/stretch-roadmap.md, goal 6.
   stale path. Spot-check their citations before using them, as done
   today.
 - **Spawned agents' calls appear in tool-log without an agent tag.**
+
+### 2026-11-30 — Session 12 (PC): regression plan answered; run checklist written (no code)
+- **Read:** CLAUDE.md, SPEC.md, LOG.md (milestone status; Session 8 from
+  "1.0.1 plan drafted" to the Session 11 handoff),
+  plans/regression-101-plan.md, plans/patch-101-plan.md (to "Later"),
+  plans/stretch-roadmap.md (the summary, order and questions).
+- **PC facts:** buildid **8270065** (`D:\SteamLibrary\steamapps\appmanifest_268500.acf`,
+  read 2026-11-30). The PC's `local\refs` holds the Highlander, `lwotc`
+  and `CovertInfiltration`, so the handoff's LWOTC research can run here.
+- **Kc's answers to the regression plan's five questions** (quoted in the
+  plan): a friend may help with Match 4; the PC builds every dev build and
+  shares the zip; Match 1 loads an existing save, maybe without
+  Suppression; an extra mod for Match 5 is fine; Task Manager is fine.
+  Kc then asked for the full checklist, which I took as approval.
+- **Changed:**
+  - plans/regression-101-plan.md: status (approved with answers); the
+    answers; Suppression added to Match 2's Skirmish (a Grenadier ranked
+    for it), so Q-suppr doesn't depend on the campaign squad.
+  - checklists/regression-101.md (new): the run sheet: Part 0, Matches
+    1-5 and Part 6 as tick boxes, with the build and package commands,
+    the laptop's install steps, a suggested order (Part 6 right after
+    Match 1, Match 5 last) and the "existing save" variant of Match 1's
+    before-notes.
+  - checklists/regression-101-friend.md (new): the friend's sheet for
+    Match 4, in the style of m4-085-friend.md, plus untick the Workshop
+    copy and send the buildid.
+- **Checks:** not applicable (test sheets, no code). New files converted
+  to CRLF like the other checklists. Tool calls checked in
+  tool-log/2026-11-30.jsonl.
+- **Not done yet:** Kc's build and the run.
+- **Session 12 prompt log:**
+  - **Prompt:** "Hello, please look through the current plans for the
+    mod, specifically the regression plan, the current 1.0.1 tests that
+    still need to be done, and future goals. Familiarize yourself for a
+    new environemnt."
+    - **Provided:** a summary in chat: status, the regression run and its
+      five questions, the roadmap's focus and likely 1.0.2. No files
+      changed.
+    - **Misreads / rule breaks:** my first Bash command started with a
+      compound `cd` (read-only listing), which the Session 11 process
+      notes warn against. Later commands used absolute paths. No LOG.md
+      entry that turn because nothing changed; this entry covers it.
+    - **How It Was Verified:** not applicable (reading only).
+  - **Prompt:** "I could potentially get a friend to help with m4. all dev
+    builds will be built by PC and I will share the zip I will load an
+    existing level to test the majority of those, though I might not be
+    able to check suppression as it is a mid grenadier ability. I can test
+    with an extra mod, sure Yeah killing with task manager is fine. Give
+    me the full checklist now."
+    - **Provided:** the plan updates and the two checklists above.
+    - **Misreads / rule breaks:** "Give me the full checklist now" read as
+      approval of the plan; the plan's status says so, so Kc can correct
+      it. Suppression moved partly to Match 2 is my suggestion, written
+      into the plan, not Kc's decision. "load an existing level" read as
+      an existing campaign save, possibly inside the mission; the
+      checklist covers both.
+    - **How It Was Verified:** not applicable (no fix). The build and
+      package commands copied from checklists/m4-084.md and the plan; the
+      laptop paths from the Session 11 handoff; the Workshop load-path
+      check from LOG.md L8882-8884.
+  - **Prompt:** "Commit the working tree changes with a sensible message."
+    (interrupted by Kc) "You can't commit, just prep it for commit and give
+    me a commit message and I'll do ti"
+    - **Provided:** a commit message in chat and the list of changed
+      files. No git command run (CLAUDE.md: Kc commits with GitHub
+      Desktop).
+    - **Misreads / rule breaks:** none; I had offered a commit button
+      last turn, which CLAUDE.md's git rule doesn't allow me to act on.
+    - **How It Was Verified:** not applicable.

@@ -6,9 +6,12 @@ full regression run. You may request up to five seperate matches though I
 would prefer to only play through two to completion at most. Save it to a
 plan so the PC can reference it later"
 
-**Status:** saved on Kc's request; **not yet approved**. Answer the
-questions at the end first. Nothing here changes code. Every result is a
-**guess** until a step below shows it.
+**Status:** saved on Kc's request. **Kc answered the five questions and
+asked for the full checklist (2026-11-30, Session 12, on the PC)**, taken
+as approval; answers under "Questions for Kc". Run sheet:
+checklists/regression-101.md (friend: checklists/regression-101-friend.md).
+Nothing here changes code. Every result is a **guess** until a step below
+shows it.
 
 **Sources:**
 - plans/patch-101-plan.md (what 1.0.1 changed, its "Test" section);
@@ -203,8 +206,10 @@ taunts play on both screens.
 ## Match 2 (FULL): Skirmish stress, Verbose OFF (release settings)
 **Setup (PC, Skirmish):** a large map; enemies including **the Lost**
 and **ADVENT MECs**; a Chosen if Skirmish offers one. Six soldiers: a
-high-rank **Specialist** for each PC (Haywire), and a Grenadier.
-Verbose stays **off** on both, so this match shows what players get.
+high-rank **Specialist** for each PC (Haywire), and a Grenadier ranked
+high enough to have **Suppression** (added 2026-11-30: Match 1's campaign
+squad may not have it). Verbose stays **off** on both, so this match shows
+what players get. The Grenadier Suppresses an enemy once **[Q-suppr]**.
 
 1. **Join** as in Match 1, steps 2 and 4. The laptop takes 3 soldiers,
    one of them a Specialist.
@@ -412,3 +417,17 @@ I read every log and report it in LOG.md. If it passes:
    mismatch check, or skip it?
 5. **Task Manager (Match 3, steps 4-5):** OK to end the laptop's game
    that way? Only the host saves, so the laptop loses nothing.
+
+**Kc's answers (2026-11-30, Session 12):**
+1. "I could potentially get a friend to help with m4." Match 4 stays
+   optional; the friend uses checklists/regression-101-friend.md.
+2. "all dev builds will be built by PC and I will share the zip." The
+   laptop (and the friend) install the PC's zip.
+3. "I will load an existing level to test the majority of those, though I
+   might not be able to check suppression as it is a mid grenadier
+   ability." Match 1 uses an existing save. **Change:** Suppression is
+   also checked in Match 2 (a Skirmish Grenadier ranked high enough), so
+   Q-suppr doesn't depend on the campaign squad.
+4. "I can test with an extra mod, sure." Match 5 step 5 is in; Kc picks
+   the mod.
+5. "Yeah killing with task manager is fine."

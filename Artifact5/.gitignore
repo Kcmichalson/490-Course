@@ -15,3 +15,7 @@ local/
 *.suo
 .vs/
 BuildCache/
+
+
+__pycache__/
+*.pyc

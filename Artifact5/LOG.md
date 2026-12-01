@@ -9381,7 +9381,7 @@ followed until the partner joined.
     - The proofs: greps over Artifact5, the LOG.md lines they cite, the
       local/release file dates, and the x2proj (it lists no sources).
 
-### 2026-11-30 — Session 9 (laptop): 1.0.1 regression plan (draft, no code)
+### 2026-11-30 — Session 11 (laptop): 1.0.1 regression plan (draft, no code)
 - **Planned:** plans/regression-101-plan.md, a full regression run for
   1.0.1 that also targets every open question. Saved on Kc's request;
   **not approved yet** (five questions at its end).
@@ -9408,7 +9408,7 @@ followed until the partner joined.
 - **Changed:** plans/regression-101-plan.md (new), this entry. No code.
 - **Checks:** not applicable (a test plan). Every tool call is in
   tool-log/2026-11-30.jsonl.
-- **Session 9 prompt log:**
+- **Session 11 prompt log:**
   - **Prompt:** "New session. Read CLAUDE.md, SPEC.md, the end of LOG.md
     (Session 8, from "1.0.1 written") and plans/patch-101-plan.md.
     Summarize in a few lines where the project stands and what 1.0.1
@@ -9443,3 +9443,551 @@ followed until the partner joined.
   - **How It Was Verified:** not applicable (no fix). The plan's log
     lines were checked against the 1.0.1 source with Grep; the agent's
     citations by reading the cited LOG.md lines.
+  - **Prompt:** "Also was there any issues I ran into when developing that
+    are worth reporting in the github issues of Highlander?"
+    - **Provided (chat only):** two candidates, both test-backed, neither
+      found in the Highlander's issue searches (2026-11-30, read through a
+      web-fetch agent; `gh` isn't installed on the laptop):
+      1. **The noise-alert visualizer breaks replays.** The Highlander's
+         Issue #510 code (still open) sets a change container's
+         BuildVisualizationFn to a non-static member of X2AIBTDefaultActions
+         (current master, read 2026-11-30). A replaying game gets only the
+         function's name and asserts "Failed to find function
+         BuildVisualizationForNoiseAlert" (0.8.0 Run 1 laptop crash, LOG.md
+         L4536-4539; plans/m4-plan.md L98-112). The mod works around it
+         (0.8.0b scrub). Low priority for them: it only bites replays.
+      2. **The stock MULTIPLAYER item comes back and does nothing.** With
+         the Highlander on build 8270065, MULTIPLAYER and CHALLENGE MODE
+         reappear on the main menu; MULTIPLAYER loads nothing (Stage 1b,
+         LOG.md L1664-1669); the `open` route is blocked and ClientTravel
+         works (Stage 1c, L1785-1797). Challenge Mode's click was never
+         tested.
+      - Not Highlander issues: the AML -1 bytes crash (third-party
+        launcher), the Workshop download retries, the hidden main menu
+        after the lobby exit (only reached through the mod's own button).
+      - Kc posts any issue; I only draft.
+    - **Misreads / rule breaks:** none noticed.
+    - **How It Was Verified:** greps of LOG.md and plans/ for Highlander
+      problems; the cited lines read; the Highlander's issue searches,
+      Issue #510 and the current X2AIBTDefaultActions.uc read by the
+      web-fetch agent (searches limited to four queries, so "not found"
+      isn't proof that no report exists).
+  - **Prompt:** [a request to find the exact file and line of the
+    noise-alert assignment and of the replay-guard comment] "for the noise
+    alert. Is this a good issue for the first issue? Won't report the
+    second one" [Kc's draft Highlander issue: DoNoiseAlert sets
+    BuildVisualizationFn to BuildVisualizationForNoiseAlert "(line 1211)",
+    the assert text, the commented-out guard, a screenshot, CHL v1.32.0]
+    - **Provided (chat only):**
+      - The guard: the laptop's SDK,
+        `Development\SrcOrig\XComGame\Classes\XComGameStateContext_ChangeContainer.uc`
+        L29-38, comment at L31 (read 2026-11-30).
+      - The assignment: the Highlander's source isn't on the laptop
+        (no local/refs here). The stock DoNoiseAlert (SrcOrig
+        X2AIBTDefaultActions.uc L1127) has no such line; the Highlander
+        adds it. The mod's comment and plans/m4-plan.md cite "L1150,
+        L1211" without saying which is which. **Guess:** L1150 is the
+        assignment (inside DoNoiseAlert) and L1211 the function, so the
+        draft's "line 1211" may be wrong. Kc checks on GitHub and uses a
+        permalink.
+      - The review: a good first issue, with a corrected explanation (the
+        delegate goes by name and is looked up on the context, which
+        lacks it), the build ID, how the replay happens, the workaround,
+        and a check that the screenshot shows no user path.
+    - **Misreads / rule breaks:** none noticed. The laptop's SDK path
+      isn't named in CLAUDE.md (it names the PC's); it is the same SDK,
+      read only, as in earlier laptop sessions (L6178).
+    - **How It Was Verified:** Grep and Read of the laptop's SrcOrig
+      (ChangeContainer L15, L29-38; X2AIBTDefaultActions L1127, L1138) and
+      of the mod's comment at X2TC_CoopSession.uc L2849-2857.
+  - **Prompt:** "The source has been supplied to the local folder"
+    - **Provided (chat only):** in Kc's copy,
+      local/X2WOTCCommunityHighlander (the Workshop item's folder, with
+      Src; gitignored), `Src\XComGame\Classes\X2AIBTDefaultActions.uc`:
+      - **L1150** is the assignment (inside DoNoiseAlert, L1127; Issue
+        #510 block L1145-1151);
+      - **L1211** is the function's definition (block L1208-1229).
+      - So the earlier guess holds, and the draft's "line 1211" pointed at
+        the function, not the assignment.
+      - The Highlander ships no XComGameStateContext_ChangeContainer.uc,
+        so the game's own copy runs (SrcOrig L31, the guard comment).
+      - The folder doesn't name its version (CHCoreVersion holds -1 until
+        the build fills it in). v1.32.0 is from Kc's M2 report (L1664).
+    - **Misreads / rule breaks:** CLAUDE.md puts reference repos in
+      local/refs/; Kc put this one in local/ directly. Read only, not
+      moved.
+    - **How It Was Verified:** Grep and Read of the file at L1127,
+      L1145-1151, L1208-1212; a Glob for ChangeContainer in the folder
+      (none).
+  - **Prompt:** "Would this not crash on a standard replay as Gemini
+    presumes?" [Kc's chat with Gemini about the issue draft. Its last
+    claim: the crash happens "anytime XCOM 2 replays" a history with a
+    noise-alert frame, including "single-player replays loaded on the same
+    PC after the mission".]
+    - **Provided (chat only):** not as stated. From SrcOrig, not tested:
+      - The retail main menu (UIFinalShell L133-140) has no "load as
+        replay" item. That item, 'Special', is on the developer shell
+        (UIShell L268, L370-373).
+      - The ways a replay starts are the tutorial and directed demo
+        (Firaxis's recorded saves, UIShell L382-387, L544-549;
+        UIShellDifficulty L944-949), challenge-mode leaderboard replays
+        (online; the item is gone on the current build without the
+        Highlander), and the developer replay screen (XComCheatManager
+        L265, console only).
+      - Firaxis recorded the tutorial and demo saves without the
+        Highlander, and the stock DoNoiseAlert sets no delegate (SrcOrig
+        L1127-1138). So those frames carry none.
+      - **Guess:** a save made with the Highlander and replayed through
+        the developer tools could hit it. That depends on how a delegate
+        is saved, which I haven't checked.
+      - Gemini's other checks hold: the 0.8.0b laptop removed the
+        noise-alert visual 3 times (plans/m4-plan.md L187), and the stock
+        DoNoiseAlert has no such line. Its fix idea fits a Firaxis
+        pattern: ChangeContainer has its own static visualization function
+        (L56), whose name a replaying game can find (a guess).
+      - Advice: claim only what the test showed (one game replaying
+        another's history), with at most one "untested" line about the
+        developer replay tools.
+    - **Misreads / rule breaks:** none noticed.
+    - **How It Was Verified:** Grep and Read of SrcOrig (UIFinalShell,
+      UIShell, UIShellDifficulty, XComCheatManager,
+      XComGameStateContext_ChangeContainer) and of plans/m4-plan.md L187.
+  - **Prompt:** "Okay give me the full corrected issue"
+    - **Provided (chat only):** a title and body in plain prose:
+      - L1150 (the assignment) and L1211 (the function);
+      - the cause (the function goes by name and is looked up on the
+        context);
+      - the assert text and the SrcOrig L31 guard;
+      - build 8270065 and CHL v1.32.0;
+      - the workaround;
+      - one "untested" line about the dev replay tools;
+      - a possible fix, marked as a guess.
+      Kc adds the permalink and screenshot and posts it.
+    - **Misreads / rule breaks:** none noticed.
+    - **How It Was Verified:** each claim checked against the lines read
+      this session (Highlander L1127-1151, L1208-1212; SrcOrig
+      ChangeContainer L29-38, L56; plans/m4-plan.md L98-112, L187).
+  - **Prompt:** [screenshot of Kc's GitHub preview: title
+    "BuildVisualizationForNoiseAlert delegate crashes replays", a shorter
+    body, the guard function as a code image] "does this work? I just
+    don't want it to be too detailed"
+    - **Provided (chat only):** it works and isn't too detailed. Three
+      fixes:
+      - "camera panover" should be "flyover" (the civilian's text pop-up;
+        plans/m4-plan.md L153-154);
+      - the title says "crashes replays", broader than the test; suggested
+        "crashes when replaying another game's history";
+      - "regarding;" → "about this:".
+      - Optional: the line-1150 permalink.
+    - **Misreads / rule breaks:** none noticed.
+    - **How It Was Verified:** the preview read against plans/m4-plan.md
+      L153-154 and this session's replay findings.
+  - **Prompt:** [second preview screenshot] "so this is fine?"
+    - **Provided (chat only):** yes. "about this:" and "the yelling
+      pop-up" are fixed. The title isn't in this screenshot, so I couldn't
+      check it.
+    - **Misreads / rule breaks:** none noticed.
+    - **How It Was Verified:** the screenshot read against the three
+      earlier fixes.
+  - **Prompt:** [title screenshot: "BuildVisualizationForNoiseAlert
+    delegate crashes when replaying a game's history"]
+    - **Provided (chat only):** fine to post. "another game's" would match
+      the test more closely; the body already says so.
+    - **Misreads / rule breaks:** none noticed.
+    - **How It Was Verified:** the title read against the body and this
+      session's replay findings.
+  - **Prompt:** "and to be certain they won't be annoyed by this or see
+    this as unnecessary because it's being used for coop?"
+    - **Provided (chat only):** I can't be certain how the maintainers will
+      react, and I didn't guess about them. What the evidence shows: the
+      bug is in code the Highlander added; the issue is short, asks for
+      nothing, and names the workaround. The worst likely outcome is a
+      low-priority label or a "won't fix" close.
+    - **Misreads / rule breaks:** none noticed.
+    - **How It Was Verified:** not applicable (advice).
+  - **Prompt:** "To be certain can you give me a quick message I can drop
+    in the highlander chat of the modding discord asking if they're fine
+    with this kinda issue? or is that unneccesary"
+    - **Provided (chat only):** asking isn't needed, but it's cheap and
+      polite. A short message for Kc to post: the problem in one line, the
+      workaround, and whether an issue is wanted.
+    - **Misreads / rule breaks:** none noticed.
+    - **How It Was Verified:** not applicable (a draft message).
+  - **Prompt:** [final preview screenshot, "Seen on the Steam build with
+    CHL v1.32.0"] "alright fine I'll just post this then"
+    - **Provided (chat only):** fine to post. The build number was dropped;
+      "the current Steam build" would say which one. Kc posts it; I
+      posted nothing.
+    - **Misreads / rule breaks:** none noticed.
+    - **How It Was Verified:** the screenshot read against the earlier
+      versions.
+  - **Prompt:** "Steam hasn't been updated in three years so I figure it's
+    fine"
+    - **Provided (chat only):** agreed; there's only one current build.
+    - **Misreads / rule breaks:** none noticed.
+    - **How It Was Verified:** not applicable.
+  - **Prompt:** [screenshot of the posted issue] "and just to be certain I
+    posted in the right place right?"
+    - **Provided (chat only):** yes. Kc posted it as
+      X2CommunityCore/X2WOTCCommunityHighlander issue #1640 (2026-11-30),
+      the War of the Chosen Highlander's repo: the one that holds Issue
+      #510 and the X2AIBTDefaultActions.uc read this session. It shows as
+      "Backlog".
+    - **Misreads / rule breaks:** none noticed.
+    - **How It Was Verified:** the screenshot's URL and repo name, against
+      the repo the web-fetch agent read for Issue #510.
+  - **Prompt:** [screenshot of Kc's GitHub profile settings] "unrelated, is
+    it possible to change my username from Kcmichalson on github? [...] I
+    don't want people on github finding my other stuff"
+    - **Provided (chat only):** yes (Settings, Account, Change username),
+      from general knowledge of GitHub, not checked against its docs this
+      session. What it touches here:
+      - the GitHub Pages address of the 490-Course repo changes;
+      - the link on the Workshop page (release/workshop-description.md)
+        and in release/github-readme.md;
+      - CLAUDE.md, LOG.md and plans/m4-plan.md name the repo (one line
+        each).
+      - Advice: wait until after the course is graded, since submitted
+        portfolio links point at the Pages address. Changing the username
+        doesn't change the name and email already in past commits.
+    - **Misreads / rule breaks:** none noticed. Nothing changed outside
+      LOG.md.
+    - **How It Was Verified:** a Grep of Artifact5 for the username (5
+      files, tool-log and local/ left out).
+
+### 2026-11-30 — Session 11 (continued): stretch roadmap (research only, no code)
+- **Planned:** plans/stretch-roadmap.md, for after 1.0.1 is tested and
+  released. Saved on Kc's request; **not approved**. It covers Kc's 11
+  goals plus goal 12 (inspect a spent soldier), goal 13 (update notes)
+  and 9 suggested goals. For each: what it takes, feasibility, effort,
+  risks and a first step. Then "new mod or this one", an order in phases
+  A-F, what I advise against, and 8 questions.
+- **Research:**
+  - **Existing notes:** research/history-sync.md, steam-connection.md,
+    prior-art.md; plans/m4-plan.md (the multiplayer rules, the
+    LWOTC/Covert Infiltration audit, option 4 and the 210 KB/s cap).
+  - **Three research agents (read only):**
+    - the strategy layer (SDK + Highlander);
+    - network, replay and input (SDK + Highlander + mod);
+    - the web (player wishes, existing projects; Reddit, Nexus forums and
+      ModDB were blocked).
+  - **A fourth web agent:** how mods announce updates.
+- **Checked by me before use:**
+  - `XComGameStateNetworkManager.uc` L74, L128, L313, L320, L437;
+  - `XComTacticalController.uc` L540-544 and `XComTacticalInput.uc`
+    L2420-2421 (the tutorial checks);
+  - CHL `XGGeoscape.uc` `PreventGeoscapeTick` (L269-274);
+  - `XComGameStateHistory.uc` L18, L70;
+  - `XComGameStateContext_StrategyGameRule.uc` L271-273;
+  - `CharacterPoolManager.uc` L45, L511;
+  - `XComGameState_MissionSite.uc` L274, L310.
+  All matched the agents' reports.
+- **Key findings (from source, untested):**
+  - **ObjectIDs** are per history, native and `privatewrite`, with no
+    remapping. So two campaigns can't be merged; units can only be
+    re-created as new objects (the multiplayer lobby does this).
+  - **Network sends** go to every connection, and received commands don't
+    say who sent them. Partial histories use one diff baseline (guess:
+    the "two players" limit).
+  - **Mission generation** uses each player's profile card decks, so the
+    host's mission must be sent, not regenerated.
+  - **Geoscape time** can be held with the Highlander's #425 event.
+  - **The character pool** holds looks only, and a mod can create its own
+    pool file.
+  - **Replays:** script can control playback, the camera and the UI, but
+    can't encode video.
+- **Goal 12 (Kc, mid-task):** "select a soldier who doesn't have actions
+  remaining to see their modifiers".
+  - **Vanilla:**
+    - clicks may select a spent soldier (`XComTacticalController.uc`
+      L223-233, Firaxis's check commented out);
+    - Tab skips them (L568-583);
+    - the automatic switch runs once per visualization block
+      (`OnVisualizationIdle` L621-682).
+  - **Ours:** the partner's `SkipUnitWithoutActions` runs every tick while
+    input is on (`X2TC_CoopReplayMgr.uc` L334-337, L714-768), so it moves
+    off a clicked spent soldier at once.
+  - **Proposed:** skip only when the selected soldier just became unable
+    to act. Goal 12 in the roadmap.
+- **Mr.Fear's lead (Kc's screenshot of their Steam chat, 2026-11-22):**
+  - Firaxis's peer-to-peer history transfer is poorly optimized.
+  - XCOM: Enemy Within's netcode had no freezes after 2-3 hours, so it's
+    worth studying as a reference.
+  - Recorded in goals 1 and 11f. Whether Enemy Within sent actions rather
+    than states is a guess.
+- **Goal 13 (Kc, mid-task):** how to announce updates.
+  - **Web:** XCOM 2 mods use Steam Change Notes (plus GitHub releases),
+    some with a "Latest update" block in the description. No "what's new"
+    pop-up example was found. Pop-ups are tolerated once per version with
+    an off switch.
+  - **Recommended:** a Change Note for every update; a short block at the
+    top of the description; a once-per-version main-menu screen (1.0.2)
+    that saves the last version seen in its own file, like owner memory.
+    Skip the first-image banner.
+- **Changed:** plans/stretch-roadmap.md (new), this entry. No code.
+- **Problems:**
+  - **The Highlander path:** two agent briefs gave
+    `local\X2WOTCCommunityHighlander`. Kc had moved it to
+    `local\refs\X2WOTCCommunityHighlander` meanwhile, so I sent the
+    strategy agent the new path; both used it.
+  - **A web citation from mirrors:** the update-notes agent cited two
+    third-party mirrors of the r/xcom2mods wiki. The roadmap marks them
+    as not authoritative.
+- **Checks:** not applicable (a plan). Every tool call is in
+  tool-log/2026-11-30.jsonl (checked below).
+- **Session 11 prompt log (continued):**
+  - **Prompt:** "Also, not currently but for after the 1.0.1 patch is
+    tested and released: plan the stretch goals. Research and planning
+    only, no code. [...] Save the result as plans/stretch-roadmap.md.
+    [the 11 goals and the per-goal questions] Tell me if you think I've
+    missed any goal worth listing [...]"
+    - **Provided:** plans/stretch-roadmap.md and this entry.
+  - **Prompt (mid-task):** [screenshot of the Steam chat with Mr.Fear,
+    2026-11-22] "for instance Fear had just said this, before."
+    - **Provided:** the lead recorded in goals 1 and 11f, with guesses
+      labelled.
+  - **Prompt (mid-task):** "Also I don't recall how it works exactly, but
+    I think normally in xcom 2 you can select a soldier who doesn't have
+    actions remaining [...] can you take a look at why it is the way it is
+    and a potential way to make it more like vanilla? Add it to the post
+    1.0.1 log you're working on."
+    - **Provided:** the cause and a fix design (goal 12).
+  - **Prompt (mid-task):** "also look how mods like this typically
+    announce their updates. If I should put a notice in the workshop
+    description, as the first screenshot/photo on the workshop page, or
+    maybe a pop-up on the title screen that only opens once per player
+    with a close button. [...]"
+    - **Provided:** the web research and the recommendation (goal 13).
+  - **Misreads / rule breaks:**
+    - One Bash command used `cd` and moved the session's folder (the
+      research-note listing). Later commands used absolute paths.
+    - CLAUDE.md saves plans once approved. This one is saved before
+      approval because Kc asked, and its header says so.
+  - **How It Was Verified:** not applicable (no fix). The agents'
+    citations were spot-checked in source as listed above; goal 12's cause
+    was read directly in the SDK and the mod.
+  - **Prompt:** "Perhaps those goals can be pushed as a far reach goal
+    then. Mission results for the partner could be good [...] the game's
+    own would be better. Spectator is kinda already a thing [...] join as
+    a spectator whenever they don't have soldiers assigned which will
+    reveal the whole map. For the parallel campaigns, it would be a system
+    of the host running everything and the client either being able to
+    issue commands to the sole avenger, or having a proxy avenger that is
+    saved by the host [...]" [Answers: no auto-invite, but auto-accept
+    repeat invites from the same ID that session, with an easy toggle; both
+    players can select every soldier but act only with their own unless
+    assignment is off; the mod may handle pools, plus an out-of-battle
+    export/import by code in the CO-OP menu; push off the replay mod; a
+    third person in a few days; a PS5 and an Xbox One controller; "Explain
+    to me the current quirk with Long War of the Chosen."; update notes
+    every version with "Dont show again", an UPDATES button above CO-OP, a
+    small window, "read more" to the Workshop.] "Try again"
+    - **Provided:** plans/stretch-roadmap.md updated with every answer
+      (marked "Kc decided"). Goal 10 is rewritten for one host-saved
+      campaign (requests to the one Avenger first, a proxy Avenger
+      later). New S2 (the game's own mission summary on the partner) and
+      S7 (automatic spectator with the fog off). The replay mod and most
+      suggestions are moved to the far reach. The order and the questions
+      are updated. The LWOTC quirk is explained in chat.
+    - **Found (source, untested):**
+      - `CopyToClipboard` / `PasteFromClipboard` (Engine
+        `PlayerController.uc` L509-510), for a pool paste code and the
+        READ MORE fallback;
+      - no script call that opens a web page; the Steam overlay calls
+        open fixed pages (`OnlineSubsystemSteamworks.uc` L3114-4309);
+      - `SetFOW` turns the fog off locally (`XComCheatManager.uc`
+        L1555-1570);
+      - the game's mission summary is
+        `XComPresentationLayer.UIMissionSummaryScreen` (L861-889).
+    - **Misreads / rule breaks:**
+      - "Try again" was unclear. I took it as a request to carry on with
+        these answers and said so in chat.
+      - The LWOTC clone isn't on this laptop (local/refs has only the
+        Highlander), so the explanation uses the M4 audit's notes
+        (plans/m4-plan.md, "Audit results").
+    - **How It Was Verified:** not applicable (plan text). The new
+      citations were read in the SDK as listed.
+  - **Prompt:** [a mock-up of the update window on a title-screen picture:
+    "Update 1.x.x", bullets, "Don't show again / Close / Read more", just
+    above a "Co-op" button] "Don't have spectator on by default, you can
+    add it as a button near the end turn button that is visible only with
+    no soldiers assigned. Like this for the coop update btw if you can
+    describe this in text, align it with the existing coop button and have
+    it just above it, a bit wider. Use the same color format. Don't show
+    again doesn't show forever. That's fine since it already has to have a
+    similar file right? actually, push the auto accept for a later
+    iteration [...] actions are fine as they are I think not sure what you
+    mean. 'Enable Spectator for Client' can be a setting in the coop menu.
+    On by defauilt. I will give a prompt to the PC copy with all the files
+    after this, so write down anything you want to communicate to the
+    other instance"
+    - **Provided:**
+      - **plans/stretch-roadmap.md:**
+        - S7 is now a SPECTATE button near END TURN, shown only without
+          soldiers, plus the "Enable Spectator for Client" setting (on by
+          default);
+        - goal 13 has the window's layout in text, as Kc described it;
+        - DON'T SHOW AGAIN lasts until the next version;
+        - owner memory's file can hold the new value (a guess);
+        - 2a is parked;
+        - goal 10 has no approval step;
+        - the questions list is updated.
+      - **This entry and the handoff section below.**
+      - **Session numbers corrected:** LOG.md already had a Session 9
+        (2026-11-25) and a Session 10 (2026-11-28). I had labelled today
+        "Session 9", so today's entries are renamed "Session 11", in
+        LOG.md and plans/regression-101-plan.md.
+    - **Misreads / rule breaks:**
+      - The session-number clash above; I didn't check the log's
+        numbering at the start.
+      - "Actions are fine as they are": I had asked which partner actions
+        need the host's OK. I took Kc's answer as "none". It's recorded so
+        it can be revisited.
+    - **How It Was Verified:** not applicable (plan text). A grep of
+      LOG.md confirmed the earlier Session 9 and 10 headings (L6065,
+      L6873).
+  - **Prompt:** "I mean don't show again doesn't show like. At all. Once
+    the player clicks it, the thing just stops popping up while they have
+    the config. Set a flag or something and check that the flag isn't set
+    before showing it. Don't worry about avenger CoOp yet we're foucsing
+    on the tactical coop fixes and polish"
+    - **Provided:**
+      - **The roadmap, goal 13:** DON'T SHOW AGAIN is now a permanent
+        saved flag (`bNeverShowUpdates`, a proposed name). The window
+        shows only if the flag isn't set and this version hasn't been
+        shown; UPDATES still opens it.
+      - **A "Current focus" block:** goals 3, 4, 5b, 10 and the campaign
+        side of 8 are on hold. Phases C and D are reordered.
+      - **The handoff section below:** the same two points.
+    - **Misreads / rule breaks:** I had read DON'T SHOW AGAIN as "until
+      the next version" twice, including after Kc's "doesn't show
+      forever". That phrase meant the opposite of my reading.
+    - **How It Was Verified:** not applicable (plan text).
+  - **Prompt:** "Enable spectator is a host setting. no updates button,
+    they can just go to the workshop page if they want the latest update
+    notes. In the prompt research exactly what lwotc does and see if
+    there's any workarounds. Otherwise consider the message. But it's not
+    worth sending until my mod is more popular, they won't change a big
+    part of their mod for an unproven mod"
+    - **Provided:**
+      - **The roadmap:** the spectator setting is the host's; no UPDATES
+        button; for goal 6b, research first, then a held message.
+      - **The handoff section below:** a five-step LWOTC research task for
+        the PC session (which has the clone); the open questions trimmed.
+    - **Misreads / rule breaks:** none noticed. I read "in the prompt" as
+      "in the notes for the PC session".
+    - **How It Was Verified:** not applicable (plan text).
+
+### 2026-11-30 — Session 11: handoff to the next session (PC)
+For the next Claude session, on the PC. Read this, then CLAUDE.md,
+SPEC.md, plans/regression-101-plan.md and plans/stretch-roadmap.md.
+
+**Where things stand:**
+- **1.0.1** is written and committed (Kc's commit "1.0.1 kitchen sink
+  fixes"), but **not built or tested**.
+  - What it changes: plans/patch-101-plan.md.
+  - The Workshop still has 1.0.0 (item 3847962847).
+- **Next:** the regression run in **plans/regression-101-plan.md**.
+  - It's a draft, saved on Kc's request and not yet approved.
+  - Five matches, two of them played to completion.
+  - **Five questions** at its end come first: Steam with a friend
+    (Match 4), how the laptop gets the build, Match 1's campaign save,
+    the mods-mismatch check (Match 5), and Task Manager in Match 3.
+  - Ask Kc for the answers rather than assuming them.
+- **After the run:**
+  - read every log against the plan's "What I'll look for" table;
+  - record the results in LOG.md with build IDs;
+  - draft the known-issues line, the Workshop Change Note and a short
+    "What's new in 1.0.1" block for the top of the description (goal 13:
+    Kc wants notes for every update).
+  - Kc re-uploads.
+- **The focus is tactical co-op fixes and polish** (Kc, 2026-11-30:
+  "Don't worry about avenger CoOp yet"). Don't plan the Avenger goals (3,
+  4, 5b, 10, the campaign side of 8) until Kc asks.
+- **After 1.0.1:** plans/stretch-roadmap.md.
+  - It's a draft with Kc's answers recorded ("Kc decided" lines), and
+    nothing in it is approved for code.
+  - **The likely 1.0.2 contents** (each needs its own plan, approved
+    first):
+    - **the deletions** proven in plans/patch-101-plan.md, "C6";
+      X2TC_MainMenuListener has its own steps;
+    - **saves without the mod** (11a);
+    - **the camera override**, decided by regression Match 2 (11b);
+    - **inspect a spent soldier** (goal 12; Kc: both players may select
+      any soldier, but act only with their own);
+    - **the update window** (goal 13, Kc's layout). DON'T SHOW AGAIN is
+      permanent: a saved flag, checked before the window ever pops up.
+      There's no button to reopen it;
+    - **Kc's camera idea:** follow shots and damaging abilities only.
+
+**Facts this session found that the PC needs:**
+- **1.0.1's turn-start lines need Verbose.** The "Coop sync ... turn
+  begin" lines are only written with Verbose on, so the SPEC same-turn
+  check needs Verbose ticked on both PCs (regression Match 1 does that).
+- **Both PCs run the Workshop copy since 2026-11-29.** To test a local
+  build, switch it in AML (regression plan, Part 0).
+- **The laptop:**
+  - game at `C:\Program Files (x86)\Steam\steamapps\common\XCOM 2`, SDK
+    in the same Steam folder;
+  - buildid 8270065 (read 2026-11-30);
+  - no `D:\SteamLibrary` there.
+- **local/ isn't shared between the PCs** (it's gitignored).
+  - The laptop has the Highlander source at
+    `local\refs\X2WOTCCommunityHighlander` (the Workshop copy, with
+    Src).
+  - The LWOTC and Covert Infiltration clones from the M4 audit weren't on
+    the laptop. Check what the PC's local/refs holds before citing it.
+- **Highlander issue:** Kc reported the noise-alert replay crash as
+  X2CommunityCore/X2WOTCCommunityHighlander **#1640** (2026-11-30). The
+  assignment is CHL `X2AIBTDefaultActions.uc` L1150 and the function
+  L1211. The mod's 1.0.1 scrub still handles it.
+- **Mr.Fear's lead** (Kc's screenshot, 2026-11-22): Enemy Within's
+  netcode had no long-session freezes. Recorded in the roadmap (goals 1
+  and 11f); whether it sent actions rather than states is a guess.
+- **Still Kc's to do:** add `__pycache__/` and `*.pyc` to .gitignore (my
+  edit was denied in Session 8).
+
+**Open questions for Kc:** the regression plan's five, listed above.
+Everything in the roadmap is answered. Kc's final calls:
+- "Enable Spectator for Client" is a host setting;
+- there's **no** UPDATES button (players use the Workshop page);
+- DON'T SHOW AGAIN is a permanent saved flag.
+
+**A research task for the PC session: what exactly LWOTC does (Kc,
+2026-11-30).** Read only, no code. Results go into
+plans/stretch-roadmap.md, goal 6.
+1. **Its check:** in the PC's LWOTC clone (it was at `local\refs\lwotc`
+   in the M4 audit; this laptop has no copy), read
+   `X2DownloadableContentInfo_LongWarOfTheChosen.uc`
+   `FinalizeUnitAbilitiesForInit` (L3024-3034 in the audit):
+   - exactly what the multiplayer check tests (which function or flag);
+   - which abilities and effects it would have added, and to which
+     units.
+2. **Every other multiplayer check in LWOTC:** search for
+   `IsMultiplayer` and similar calls, and list what each one skips.
+3. **What makes the check true in co-op:** what our session does to make
+   that check pass (the engine's multiplayer flag from HOST; the SP-rules
+   class adds the multiplayer game area). Could the check read false
+   without breaking our networking? Example to test: whether it reads a
+   history value the mod could leave false.
+4. **Workarounds on our side, if any.** Examples to weigh:
+   - our own `FinalizeUnitAbilitiesForInit` (a Highlander DLC hook) that
+     adds the same abilities by template name, taken from LWOTC's config,
+     not its code;
+   - granting them at HOST, as goal 11a plans for our passive.
+   - **No code copied:** the M4 audit found no license file in LWOTC, so
+     copying any of it is off. Re-check the license.
+5. **The answer:** feasible / partial / not feasible. If nothing works,
+   draft a short, neutral message to LWOTC's authors in the roadmap, and
+   **hold it.** Kc: not worth sending until Fireteam is more popular;
+   "they won't change a big part of their mod for an unproven mod".
+
+**Process notes:**
+- **`cd` in a compound Bash command** moved the session's folder four
+  times today. Use absolute paths.
+- **Check the last Session number in LOG.md before naming a session.**
+  This one is Session 11; the next is 12.
+- **Research agents:** they followed the briefs, but one was given a
+  stale path. Spot-check their citations before using them, as done
+  today.
+- **Spawned agents' calls appear in tool-log without an agent tag.**

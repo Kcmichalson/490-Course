@@ -14,7 +14,7 @@ questions at the end first. Nothing here changes code. Every result is a
 - plans/patch-101-plan.md (what 1.0.1 changed, its "Test" section);
 - research/code-audit-1.0.md (findings 1-13);
 - release/known-issues.md;
-- a sweep of LOG.md for open items (2026-11-30, Session 9; LOG.md line
+- a sweep of LOG.md for open items (2026-11-30, Session 11; LOG.md line
   numbers in brackets, spot-checked).
 
 ## Shape of the run

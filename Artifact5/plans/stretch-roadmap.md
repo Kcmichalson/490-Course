@@ -11,6 +11,10 @@ chat, 2026-11-22), and "make selecting a spent soldier more like vanilla"
 approved**. Each goal still needs its own plan before any code
 (CLAUDE.md).
 
+**Version note (Kc, 2026-12-01):** 1.0.2 is the stale-connection fix only
+(plans/patch-102-plan.md). Every item below marked "1.0.2" moves to
+**1.0.3**.
+
 **Current focus (Kc, 2026-11-30): tactical co-op fixes and polish.**
 Kc: "Don't worry about avenger CoOp yet".
 - **On hold until Kc says otherwise:**
@@ -263,6 +267,17 @@ the top changes and a 'read more' button linking to the steam workshop."
   `X2TC_CoopOwnerMemory.uc` L25). **Guess:** a second class can save into
   that same file under its own section, so no new file is needed. Check
   at plan time.
+
+**Kc's second mock-up and text format (2026-12-01):**
+- A small box just above the main-menu row, centred over CO-OP and wider
+  than it; an X at the top right; "don't show again..." and "read more"
+  along the bottom. It mustn't interrupt the menu.
+- **Text:** "Version 1.0.x", then two bullets of 2-4 words for the two
+  biggest changes or fixes, then "...", then the two buttons.
+- **No "both players must update"** in the window or the notes: "that's
+  implicit" (Kc).
+- **Decided (Kc, 2026-12-01):** it ships in **1.0.3** (Kc uploads 1.0.3,
+  not 1.0.2), in **the game's colours**. Plan: plans/patch-103-plan.md.
 
 **Skip:** the first image as a banner.
 

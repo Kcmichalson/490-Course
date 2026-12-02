@@ -124,6 +124,7 @@ function BuildOrder()
 	Order.Length = 0;
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_CRASH_CLEANUP);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_REPLAY_VISUALS);
+	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_DROP_LINK);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_BOUND_SKIP);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_CAN_ACT);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_TARGET_REFRESH);

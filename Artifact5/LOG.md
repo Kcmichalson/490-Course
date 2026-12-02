@@ -10060,3 +10060,712 @@ plans/stretch-roadmap.md, goal 6.
     - **Misreads / rule breaks:** none; I had offered a commit button
       last turn, which CLAUDE.md's git rule doesn't allow me to act on.
     - **How It Was Verified:** not applicable.
+
+### 2026-12-01 — Session 12 (continued): 1.0.1 regression run read (no code)
+- **Test:** plans/regression-101-plan.md, PC host + laptop partner, direct
+  IP, mod 1.0.1 (local build, PC zip on the laptop), **buildid 8270065 on
+  both** (PC read 2026-11-30; laptop 2026-11-30, Session 11). Played
+  2026-11-30 22:58 to 2026-12-01 01:00. Logs: local\m7-logs\m7-101-pc-1,
+  -2, -3, -5, -6 and m7-101-laptop-0, -1, -2, -3a, -3b, -3c, -5 (Kc moved
+  them from m4-logs to m7-logs). No pc-0 (the checklist asked for none).
+  Match 4 (Steam) not played.
+- **Clock times:** every Launch.log starts with "Log file open, <date
+  time>" and each line has seconds since then, so I convert to wall-clock
+  times; no code needed for Kc's time request.
+- **What Kc played, from the logs:** campaign retaliation
+  Plot_SHN_Retalliation_SmObj_Ravine (23:15-23:33, Verbose on the PC
+  only), the same save reloaded, a Chosen campaign mission for the bond
+  check (23:36-23:38), then Skirmishes: Guerilla RetainWall (23:41-23:58:
+  hacks, suppression, flashbang, reload), Extract Canal (00:00-00:02),
+  Extract Plaza (00:03-00:10: Ranger, evac, mission end); Match 2
+  Plot_ABN_Escape_Waterfront_03 (00:19-00:26); Match 3
+  Plot_WLD_Sabotage_LgObj_Ravine (00:29-00:49); Part 6 Avenger load
+  without the mod (00:15-00:16); Match 5 (00:56-01:00).
+- **Passed (test-backed):**
+  - **Start-up, both:** version 1.0.1 from the local Mods folder; CO-OP
+    (v1.0.1).
+  - **New CO-OP screen (B3):** Esc/right-click close ("closed (Esc, B or
+    right-click)" twice), CANCEL, JOIN BY IP and its cancel, JOIN (STEAM)
+    arms the invite wait (laptop-0 L162-178). Controller B not tested (Kc
+    couldn't get the pad working; guess: Steam Input; low priority).
+  - **Same turn:** 264 of 264 partial-history acks "match=True", 0
+    "match=False" (pc-1); 54 partner actions applied with "waited 0s", 1
+    with 1s; no refusals. Kc: clicks at the same moment both move;
+    otherwise the FRIENDLY ACTION banner blocks. The laptop never had
+    Verbose on, so the guest's turn-start lines weren't written; the ack
+    lines stand in for them.
+  - **End turn:** host icon greyed, Backspace asks, CO-OP: END TURN Yes
+    tells the host, the turn ends by itself. "Laptop: End asks first" was
+    my plan's error: Backspace/End are host-only (X2TC_CoopInput.uc
+    L94-97).
+  - **Melee:** three partner SwordSlice paths used (15, 8, 9 tiles; pc-1
+    L20828, L20946, L21943); Kc: the Ranger goes to the picked tile. My
+    plan's "Reaper sword" was wrong: Reaper is a Ranger ability (applied,
+    pc-1 L20814), not a Reaper-class melee (Kc).
+  - **Suppression:** the partner's Grenadier (unit 21) Suppressed a Muton;
+    "Suppression (co-op) -15 aim" (pc-1 L11228, L11462); reaction fire
+    killed it as it moved (Kc).
+  - **Flanking:** the laptop's shot UI shows FLANKING TARG +30% and
+    FLANKING (CO-OP) +10%, crit 40% (m7-101-flanking-laptop.JPG). The
+    effect adds the shooter's own flank stat minus the MP 30
+    (X2TC_CoopRulesEffect.uc L62-64), so 40% is that soldier's
+    single-player value. (The five logged lines are all a Sectoid's; the
+    log stops at five.)
+  - **Bond:** after the laptop's soldier was out of actions, the PC's bond
+    action gave it one back; the laptop's banner went and it moved again
+    (Kc); the host's End Turn icon went back to disabled (pc-1, 1794.76 s).
+  - **Area ability:** a claymore worked (Kc).
+  - **Partner hack:** the meter showed the host's roll 64 (62%, option 1),
+    a fail, reward "Reinforcements" applied (laptop-1 L907); Kc saw the
+    penalty.
+  - **Saves:** work between actions and while a unit moves; refused with
+    no selectable soldier or while the partner shoots (Kc). Quicksave and
+    quickload inert. The laptop's pause menu and Zip Mode setting fine.
+  - **Evac:** a 0-action partner soldier evacuated with no banner; no movie
+    on the last evac (Kc).
+  - **Mission end:** "MISSION OVER" on the laptop (laptop-1 L12566), the
+    host closed after 2 s, main menu.
+  - **Leave (B5):** five partner leaves in Match 3, each "connection
+    closed by this PC (leaving)" with no dialog (laptop-3a L291-L1265);
+    each rejoin got the whole mission.
+  - **Early drop (B1, audit 1):** the laptop was killed while receiving
+    (pc-3 L2034 "gone (before its replay started)", 00:37:59); the rejoin
+    at 00:39:45 got "sending history" and followed (L2046-2050). **Fixed
+    in 1.0.1.**
+  - **Partner vanishes:** laptop killed at about 00:42:19 (last laptop-3b
+    line); the host's engine timed it out after 60 s (00:43:24) and input
+    unlocked (pc-3 L2870-2877). About 65 s; Kc saw the banner go after
+    about 45 s.
+  - **SAFE MODE:** on and off on the PC (three times) and the laptop
+    (00:46:34-00:48:05); Kc saw what the fixes cure come back (camera
+    follow, move range, path line, cover, glow, stale highlight) and go
+    again when off.
+  - **Verbose mid-session:** ON 00:48:23, OFF 00:49:04 (pc-3).
+  - **Host leaves:** the laptop showed HOST DISCONNECTED (laptop-3c L656),
+    then the menu; no crash.
+  - **Skip-ahead, Verbose off:** four jumps on the laptop in Match 2
+    (10-40 s behind; laptop-2 L388-L423), one after a rejoin (laptop-3b
+    L341).
+  - **Version dialog (B4):** "This PC runs Fireteam 1.0.1 and the host runs
+    1.0.0" (m7-101-mismatch.JPG). Its log wasn't kept, so screenshot only.
+  - **Mods mismatch:** FairLostTargeting on the PC only; both sides named
+    it and the history wasn't sent (pc-5 L389, laptop-5 L179).
+  - **No mod, Avenger save:** loaded with no warning (Kc); no X2TC lines
+    (pc-6).
+  - **Errors:** no X2TC errors, no "Accessed None" naming X2TC, no crash
+    or AI-group lines in any log. The "Script call stack" blocks are the
+    game's own (624 in m4-100-pc-2 too).
+- **Found (new, test-backed): a stale connection dropped the real partner
+  (Kc's "partner disconnected" at about 12:01).**
+  - The PC quit the RetainWall Skirmish at 23:58:04; the laptop sat on
+    HOST DISCONNECTED until 00:00:15, still in that map.
+  - The PC hosted Extract Canal at 00:00:11 and at once accepted a
+    connection from the laptop's **old port 59476** (pc-1 L19260). The
+    laptop's real join came at 00:00:28 on port 55881 (L19268,
+    connections=2).
+  - The stale one timed out after 60 s (00:01:14, L19310). Our
+    OnConnectionClosed calls HostPartnerGone on any close
+    (X2TC_CoopSession.uc L3307-3310): "partner disconnected", partial
+    sends stopped, while the real connection stayed open ("connections
+    now=True", L19316). The laptop saw nothing until the PC left at 00:02.
+  - Kc's "when I left, the host disconnected message still appeared": that
+    dialog (laptop-1 L11575, 00:02:04) followed the **PC** leaving the map
+    at 00:02:02, so it was correct.
+  - **Guess:** in 1.0.0 too (the partner was following, which 1.0.0 also
+    reset on). Fix idea for 1.0.2: count the partner as gone only when no
+    connection is left, or only for the connection that joined; and/or
+    have the guest close its connection as soon as HOST DISCONNECTED
+    shows.
+- **Found (audit 11 guesses, now test-backed):** the PC's Backspace opens
+  the co-op end-turn prompt over the pause menu (m7-101-pause-end-turn.png);
+  the laptop's Tab changes the soldier behind the pause menu. No overlap
+  of the status line and READY.
+- **Found (display gaps on the partner, Kc's reports):**
+  - new: the flashbang's "Blinded!" flyover doesn't show (the effect
+    applies);
+  - new: after a Reload (applied, pc-1 L15112), the partner's ammo bar
+    stays empty;
+  - known: the host's hack shows no meter movement on the partner, and on
+    a fail its copy just closes;
+  - known (Q-visual): units shown one move off after a reload or rejoin
+    (the Specialist, m7-101-specialist-wrong-spot.png; the Grenadier at
+    00:37), snapping back when moved;
+  - known: Ctrl+right-click waypoints still do nothing.
+- **Camera override off (audit 6):** both cameras follow the partner's
+  moves but **not its actions** (Kc). So the override can't simply go;
+  following actions needs a replacement first, which fits Kc's 1.0.2
+  camera idea (follow shots and damaging abilities).
+- **Corrected by Kc (2026-12-01, after this reading):**
+  - **Campaign results:** "the campaign results looked fine in the
+    avenger" (Kc's check on screen; no after-screenshots). Q-campaign
+    passes on that.
+  - **Zip Mode** was on for both PCs all run; no stuck alien turn was
+    reported. The on/off comparison wasn't run.
+  - **Haywire:** Kc did it from both PCs. The PC's was on a **MEC and the
+    hack failed** (Kc; I had guessed "turret" from nearby turret
+    animation lines). The logs show two Haywires on target 90 by units the
+    host owned at the time (units 67 and
+    24, "owner P1", pc-1 L14880, L17158; laptop-1 L1567-1573, L1624-1630),
+    and the laptop's one hack, an Intrusion Protocol (pc-1 L10483). **No
+    laptop Haywire is in the kept logs**; it may be in a game whose log
+    was overwritten. No hang after either Haywire.
+  - **Owner memory:** not tested between campaign missions.
+- **Not tested:** owner memory, mouse wheel, doors, Haywire on a MEC,
+  Zip Mode off, a Chosen on both screens, Match 4 (Steam), Match 5's swap,
+  the Skirmisher check.
+- **Seen, likely the base game (guess):** two Lost on one tile on both
+  PCs (about 00:25); "DisconnectAction ... already running" redscreens in
+  an AI group move during the replay (laptop-2 L540), also in the 0.9.3
+  and 0.9.6 friend logs.
+- **Verdict:** every 1.0.1 change that was tested works (B1, B3, B4, B5,
+  B9; C1 through the version split; the leave and mismatch paths), with
+  no mod errors. The stale-connection drop is the one serious new finding.
+- **Changed:** this entry; plans/regression-101-plan.md status line. No
+  code.
+- **Session 12 prompt log (continued):**
+  - **Prompt:** [Kc's full run notes: Part 0 rows 10-18 pass, controller
+    B not working; "I find doing manual time checks to be annoying so
+    implement a time in the log if you need to"; per-step Match 1 results;
+    the reload, bond, Skirmish hacks, suppression, flashbang, ammo, the
+    Reaper correction, the 12:01 disconnect, evac; no-mod boot; Match 2
+    camera and Lost; Match 3 times and results; mismatch at 12:57; "logs
+    are all attached. I decided to move them to /m7-logs [...] I hope you
+    get good data from this, this took a pretty long time."]
+    - **Provided:** the reading above, and a summary in chat. Clock times
+      come from the logs' open time, so no code is needed for timestamps.
+    - **Misreads / rule breaks:**
+      - Two plan errors of mine surfaced: the partner's End key (host-only)
+        and the "Reaper sword" (Reaper is a Ranger ability).
+      - Two Bash commands started with `cd` (one moved the session's
+        folder into local\m7-logs; the next moved it back). Later commands
+        used absolute paths.
+      - My first LOG.md edit failed (its anchor text wasn't unique);
+        nothing was written. The entry was appended with Python instead.
+    - **How It Was Verified:** greps of all 12 logs through a filter script
+      in my scratchpad (wall-clock times added); reads of pc-1 L572-584,
+      L8587-8890, L19286-19346 and laptop-2 L535-550; the two JPG
+      screenshots; X2TC_CoopSession.uc L3275-3311, X2TC_CoopInput.uc
+      L94-97, X2TC_CoopRulesEffect.uc L62-74.
+  - **Prompt:** "Zip mode was on for all. Haywire was done on both PC and
+    laptop. owner memory was not tested between campaign missions. the
+    campaign results looked fine in the avenger"
+    - **Provided:** the "Corrected by Kc" block above. Kc's laptop Haywire
+      isn't in the kept logs; said so rather than counting it as
+      log-backed.
+    - **Misreads / rule breaks:** my reading had listed campaign results
+      and Zip Mode as untested and Haywire as PC-only, because Kc's notes
+      didn't mention them.
+    - **How It Was Verified:** a grep for "Haywire" and "hack screen
+      opened" across all 12 logs.
+  - **Prompt:** "The haywire from the PC was on a mec and it failed. I think
+    the rest of those are currently fine untested, I see nothing you did
+    that would break those. Fix the hang."
+    - **Provided:** the Haywire line corrected (a MEC, failed). The
+      remaining untested items stay untested by Kc's decision. A fix plan
+      for the stale-connection drop, in chat, **not approved, no code**
+      (CLAUDE.md: plan first). It will be saved in plans/ once approved.
+    - **Found for the plan (test-backed, pc-3):** at every genuine partner
+      leave, "connections now=True" is logged inside the close handler and
+      the next poll reads connections=0 (pc-3 L490-493, L1170-1173,
+      L2876-2880). So the closing connection is still counted during the
+      handler, and checking the count one poll later (every 1 s,
+      X2TC_CoopSession.uc L1046) tells a leave (0) from a stale extra
+      connection (1, pc-1 L19319). Also: HostPartnerGone's
+      ReleaseNetworkData calls ResetConnectionData (L2752), which may have
+      cleared the real partner's connection data too (guess).
+    - **Misreads / rule breaks:** "the hang" read as the stale-connection
+      drop (the partner stopped getting updates); the plan says so, for
+      Kc to correct.
+    - **How It Was Verified:** reads of X2TC_CoopSession.uc L2400-2436,
+      L2700-2754, L3270-3351; a grep of pc-3's connection counts.
+
+### 2026-12-01 — Session 12 (continued): 1.0.2 stale-connection fix written (not built or tested)
+- **Kc approved the plan** (quoted in plans/patch-102-plan.md): A and B in
+  1.0.2, B behind its own switch (on by default); the 12:01 case twice in
+  the checklist (B on, B off); this build is the fix only, and the other
+  planned 1.0.2 items move to 1.0.3; if 1.0.1 isn't published, 1.0.2
+  replaces it on the Workshop with both sets of changes, and the change
+  note says both players must update.
+- **Changed (code):**
+  - **A, X2TC_CoopSession:** OnConnectionClosed on the host only sets
+    `bHostClosePending`; the next Poll (once a second) calls the new
+    HostCheckClosedConnection: with 0 connections, "partner disconnected"
+    and HostPartnerGone as before; with a connection left, the log line
+    "an extra connection closed; the partner is still connected". The
+    host's "partner disconnected" status moved there; the guest's status
+    is unchanged. ResetSession clears the flag.
+  - **B, X2TC_CoopSession:** when HOST DISCONNECTED is raised and the new
+    switch is on, `bGuestDropPending` is set; the next Poll marks the close
+    as on purpose and calls `Disconnect()` (logged "disconnected at
+    once"). Done from the poll, not inside the close handler, because
+    Disconnect raises another close notification (laptop-1 L481-483).
+    The guest's in-mission poll makes no reconnect attempts (they only run
+    while `bLoadingMission` is false).
+  - **X2TC_CoopFixes:** FIX_DROP_LINK (29), "Stability: partner drops the
+    link when the host is lost", short name "drop link"; FIX_COUNT 30.
+    **X2TC_CoopFixesScreen:** the row after "partner skips visuals".
+  - **Version 1.0.2** (X2DownloadableContentInfo_X2TacticalCoop).
+- **Evidence behind B (test-backed, m7-101-laptop-1):** LEAVE's Disconnect
+  shut the laptop's network driver down at once ("Exit:
+  IpNetDriverSteamworks_0 shut down", L483; L639). In the 23:58 case, with
+  the dialog left open, the driver stayed up and raised a burst of close
+  notifications at 23:59:06 (L1685 on); the PC accepted that old port at
+  00:00:11. Whether B removes the stale connection is still a guess.
+- **Changed (docs):** plans/patch-102-plan.md (new, approved);
+  checklists/patch-102.md (new: build, Run 1 with B on, Run 2 with B off,
+  Run 3 regression, what I'll look for); a version note at the top of
+  plans/stretch-roadmap.md and plans/patch-101-plan.md (their "1.0.2"
+  items are now 1.0.3).
+- **Checks (no build, no game):**
+  - `python -I tools/check_unrealscript.py`: 36 files, 0 problems.
+  - The four changed classes: CRLF, tabs, no trailing spaces.
+  - New and edited plan/checklist files: CRLF.
+- **Not done yet:** Kc's build and the checklist run; then the change note
+  (both players must update), the "What's new" block, the known-issues
+  line and the re-upload.
+- **Session 12 prompt log (continued):**
+  - **Prompt:** [pasted approval, as quoted above] "Save the plan and
+    write it."
+    - **Provided:** the plan file, the code, the checklist and the version
+      notes above.
+    - **Misreads / rule breaks:**
+      - One Bash command started with `cd` and moved the session's folder
+        into mod\X2TacticalCoop; a later command moved it back.
+      - My first draft of B called Disconnect inside the close handler; I
+        moved it to the poll before running the check (re-entrancy).
+      - The checklist first said the new row was the "second" one; it's
+        the third. Fixed.
+    - **How It Was Verified:** the syntax check and the format checks
+      above; reads of X2TC_CoopFixes.uc, X2TC_CoopFixesScreen.uc L1-160,
+      X2TC_CoopSession.uc L1030-1054, L1780-1840 and the guest reconnect
+      part of Poll; the driver lines in m7-101-laptop-1. Not built or
+      played.
+
+### 2026-12-01 — Session 12 (continued): 1.0.2 run read (no code)
+- **Test:** checklists/patch-102.md, PC host + laptop partner, direct IP,
+  mod **1.0.2** on both (version lines in all six logs), buildid 8270065
+  (read 2026-11-30 on both; no Steam update reported). Played
+  01:31-01:56. Logs: local\m7-logs\m7-102-pc-1..3, m7-102-laptop-1..3.
+  The laptop's log from before the Task Manager kill (3a) wasn't kept;
+  laptop-3 is the restart.
+- **Run 1, B on (passed, test-backed):** Kc did the 12:01 case twice
+  (once more because the first time the PC hadn't hosted before the
+  laptop clicked).
+  - Each time the laptop logged "disconnected at once" 0.4-0.8 s after
+    "WARNING: the host disconnected", and its network driver shut down
+    (laptop-1 L392-398, L678-683, L861-866), while the dialog stayed up
+    19-25 s.
+  - When the PC hosted again, it accepted **one** connection each time,
+    the real join (pc-1 L902, L2304). No stale connection.
+  - Played 01:35:41-01:38:16 (2.5 min) with no "the partner is gone".
+- **Run 2, B off (A passed, test-backed):** the laptop unticked only B
+  (laptop-2 L273).
+  - The stale connection came back: accepted 01:43:14 while the laptop's
+    dialog was still up (until 01:43:17), the real join 01:43:25,
+    connections=2 (pc-2 L789-800).
+  - It closed at 01:44:03; the next poll read connections=1 and logged
+    "an extra connection closed; the partner is still connected"
+    (L1162-1164). No "partner disconnected". **A works.**
+- **Run 2, new finding: the partner's order stalled while the stale
+  connection was open.**
+  - The laptop's move for unit 31 played on the PC but its result never
+    reached the laptop: the PC logged "partial history 5 not acknowledged
+    after 15s" at 01:44:03 (pc-2 L1165), so it was sent at about 01:43:48,
+    inside the two-connection window.
+  - The laptop then refused its next orders correctly ("SparkRocketLauncher
+    for unit 27 not sent: the last order (unit 31) has no result yet",
+    laptop-2 L259.74 s, then three moves); Kc saw "waiting for the host to
+    play your last order". So the rocket click didn't cause it; the
+    missing result did.
+  - The host re-sends an unacknowledged update only when new frames
+    appear; none reached the laptop before Kc's LEAVE at 01:44:44. LEAVE
+    and rejoin fixed it (rejoin 01:45:08).
+  - **Guess:** with two connections open, the host's partial history
+    doesn't reach the real partner (the roadmap's guess of one diff
+    baseline per manager; Mr.Fear's native two-player limit). With B on
+    the stale connection never forms (Run 1), so this needs B off or some
+    other source of an extra connection.
+  - Possible follow-up (not approved): when an extra connection closes
+    and an update is still unacknowledged, re-send it at once.
+- **Run 3, regression (passed, test-backed):**
+  - **LEAVE:** the host's poll saw 0 connections 0.67 s after the close
+    and logged "the partner is gone" (pc-3 L3349-3355). Rejoin followed at
+    01:50:25.
+  - **Task Manager kill:** the PC got a close (no 60 s timeout line) at
+    01:52:59 and unlocked 0.08 s later (L3662-3669). Kc: control back in
+    about 15 s. The two updates before it went unacknowledged (13 and 14,
+    reported at 01:52:40 and 01:52:55, pc-3 L3640, L3661), so the laptop
+    had stopped answering about 30 s before the close (guess: while it
+    was being ended).
+  - **Line numbers checked** after writing this entry: L3660, L3684,
+    L3640, L3661 (my first draft had two wrong ones). Rejoin at 01:54:33.
+  - **The banner after the rejoin** (Kc: FRIENDLY ACTION comes back before
+    the laptop catches up): by design. The host's input locks when only
+    P2's soldiers can act (pc-3 L3660 "host input locked (only P2's
+    soldiers can act)" before the kill, again at L3684 after the rejoin).
+  - **Host leaves:** the laptop showed HOST DISCONNECTED and disconnected
+    at once (laptop-3 L1122-1127).
+- **Errors:** none in any of the six logs (no X2TC errors, no Accessed None
+  naming X2TC, no crash, no sync mismatch).
+- **Verdict:** A and B both work as planned. B on (the default) prevents
+  the stale connection; A keeps the partner when one forms anyway. The
+  Run 2 stall is a remaining gap only with B off.
+- **Changed:** this entry. No code.
+- **Session 12 prompt log (continued):**
+  - **Prompt:** "Did it. Didn't host before clicking Main Menu the first
+    time so did it twice. Only unticked fix B on the laptop's menu [...]
+    it played the laptop's actions on the PC but not on the laptop, and
+    it's stuck in 'wait for the PC to finish playing your order'. It
+    happened wen I tried to fire a rocket while another troop wa sstill
+    moving [...] Left and rejoinied. Fixed it. 3.1 true 3.2 true 3.3
+    closed with task manager while running through overwatch. Friendly
+    action banner begins. Returns to PC control is about 15 seconds.
+    Laptop rejoins. Friendly action banner comes back before the laptop
+    starts playing back moves and catching up. logs attached, though
+    didn't catch the restart log till you mentioned it."
+    - **Provided:** the reading above, and a summary in chat.
+    - **Misreads / rule breaks:** none noticed.
+    - **How It Was Verified:** greps of all six m7-102 logs through the
+      scratchpad filter (clock times); reads of laptop-2 L535-590 and
+      L896-912, pc-2 L1161-1240, pc-3 L3600-3700; the 1.0.1 pc-1 log for
+      partial acks during its stale window (none were sent then).
+
+### 2026-12-01 — Session 12 (continued): upload readiness; 1.0.2 notes drafted; update window plan (no code)
+- **Upload readiness (chat only):** everything 1.0.1 and 1.0.2 changed is
+  tested on the PC and laptop; the gap is the Steam path (last Steam join
+  0.9.8, Steam rejoin never). Advised a 15-minute Match 4 with a friend if
+  possible, otherwise uploading is reasonable, with the change note asking
+  for Verbose logs.
+- **Changed:** release/update-notes-1.0.2.md (new, draft): the Steam Change
+  Note (both players must update; 1.0.1 and 1.0.2 together), the "What's
+  new in 1.0.2" block for the description, the known-issues changes for
+  Kc, and four lines for the in-game window if it's built. I left out
+  claims the runs didn't show (controller B; Steam joins are called "not
+  retested").
+- **Update window (Kc's new mock-up, 2026-12-01):** a small box above the
+  main-menu row, centred over CO-OP and wider than it, "Update 1.X.X",
+  bullets, an X at the top right, "don't show again..." and "read more"
+  along the bottom; it mustn't interrupt the menu. Plan proposed in chat,
+  **not approved**; questions there (which version, colours, READ MORE).
+- **Session 12 prompt log (continued):**
+  - **Prompt:** "You think everything now is safe to upload as a new patch?
+    It's all been tested thouroughly enough?"
+    - **Provided:** the readiness answer above, in chat (no files changed
+      that turn, so the log waited until this entry).
+    - **Misreads / rule breaks:** none noticed.
+    - **How It Was Verified:** not applicable (advice from this session's
+      results).
+  - **Prompt:** [Kc's mock-up of the update window on the main menu] "Yeah
+    sure, just a small window like this that doesn't interrupt the usage
+    of the menu , something like this."
+    - **Provided:** the notes file; the window plan in chat.
+    - **Misreads / rule breaks:** "Yeah sure" answered my offer of the
+      notes, so I drafted them; the window is new code, so it gets a plan
+      first (CLAUDE.md), and 1.0.2 was approved as "this fix only", so
+      which version it goes in is Kc's call.
+    - **How It Was Verified:** each note line checked against the
+      Session 12 LOG.md entries; the window plan against
+      plans/stretch-roadmap.md goal 13 (L149-284) and
+      X2TC_CoopOwnerMemory.uc L1-40.
+  - **Prompt:** "don't say both players must update, that's implicit.
+    just say 'Version 0.X.X' followed by two bullets with 2-4 word
+    summaries of the two biggest changes/fixes, and then ... under that,
+    with the two buttons."
+    - **Provided:** release/update-notes-1.0.2.md: the "both players must
+      update" line removed from the Change Note and the What's new block;
+      the window text in Kc's format ("Version 1.0.2", "Partner drop
+      fixed", "Rejoin while loading fixed", "...", the two buttons).
+      plans/patch-102-plan.md: the earlier change-note rule struck through
+      with Kc's new words. plans/stretch-roadmap.md goal 13: the second
+      mock-up and the text format.
+    - **Misreads / rule breaks:** I applied "don't say both players must
+      update" to every note, not only the window, since Kc's sentence was
+      general; it reverses the approval's "the change note should say both
+      players must update", so the plan records both. "0.X.X" read as a
+      placeholder for the real number. The two bullets are my pick of the
+      two biggest fixes.
+    - **How It Was Verified:** not applicable (text).
+
+### 2026-12-01 — Session 12 (continued): 1.0.3 update window written (not built or tested)
+- **Kc (mid-task):** "we'll do 1.0.3 and then I'll upload that. And use
+  the game's colors". Taken as approval of the window plan (it answered
+  the plan's two questions); saved as plans/patch-103-plan.md. 1.0.3 =
+  the tested 1.0.2 + the window; Kc uploads 1.0.3.
+- **Changed (code):**
+  - **X2TC_CoopUpdateNotice (new, UIPanel):** the window on the retail
+    main menu, a child of the shell's MainMenuContainer, placed above the
+    CO-OP button and re-placed twice a second (the shell rebuilds its
+    row). The game's panel background (UIBGBox), UIText and UIButtons:
+    "Version 1.0.3", "- Partner drop fixed", "- Rejoin while loading
+    fixed", "...", X, DON'T SHOW AGAIN, READ MORE. Navigation disabled so
+    the row keeps controller focus. Shows if `bNeverShowUpdates` is false
+    and `LastClosedVersion` isn't this version. X saves this version as
+    seen; DON'T SHOW AGAIN saves the permanent flag (StaticSaveConfig).
+    READ MORE copies the Workshop link (CopyToClipboard) and the "..."
+    line says so.
+  - **X2TC_CoopMenuBar:** AddToMainMenu also calls
+    X2TC_CoopUpdateNotice.MaybeShow; header updated.
+  - **Config\XComX2TacticalCoopNotes.ini (new):** the section header only,
+    like the owners file (whose shipped default must not change, so the
+    window has its own file).
+  - **Version 1.0.3.** mod/README.md lists the new class.
+- **Changed (docs):** plans/patch-103-plan.md (new); checklists/patch-103.md
+  (new: build, the window on both PCs, X on the PC and DON'T SHOW AGAIN on
+  the laptop so no config file needs resetting, a short co-op check);
+  release/update-notes-1.0.2.md renamed to update-notes-1.0.3.md (a file
+  I created this session) and rewritten for 1.0.3; plans/stretch-roadmap.md
+  goal 13 records the version and colours.
+- **Checks (no build, no game):**
+  - `python -I tools/check_unrealscript.py`: the first run flagged a local
+    `PC` in X2TC_CoopUpdateNotice (an inherited field's name); renamed to
+    LocalPC; rerun: 37 files, 0 problems.
+  - The new class's fields and functions don't clash with UIPanel, Actor or
+    Object (grep of SrcOrig).
+  - CRLF, tabs, no trailing spaces in the changed files.
+- **Guesses the test decides:** the menu stays usable with the panel up;
+  its place above CO-OP (container coordinates); the saved file is
+  written on the first close, as owner memory's is.
+- **Session 12 prompt log (continued):**
+  - **Prompt (mid-task):** "we'll do 1.0.3 and then I'll upload that. And
+    use the game's colors"
+    - **Provided:** the plan, the code, the checklist and the notes above.
+    - **Misreads / rule breaks:**
+      - I took the two answers as approval of the plan I'd proposed; the
+        plan file says so.
+      - The plan's first test step had Kc delete the saved file to reset
+        the window, which would mean hand-editing a file in the game's
+        config folder (CLAUDE.md). Changed before saving: the PC tests X
+        and the laptop tests DON'T SHOW AGAIN.
+      - The window's text is in constants, not the localization file the
+        roadmap suggested; the mod keeps all its strings in code.
+    - **How It Was Verified:** the syntax and format checks above; reads of
+      X2TC_CoopMenuBar.uc, X2TC_CoopJoinScreen.uc, X2TC_CoopOwnerMemory.uc
+      and the shipped owners .ini; SrcOrig signatures (UIShell L30-40,
+      L240-345; UIText L25, L37; UIButton L53; UIBGBox L18; UIPanel L96,
+      L343, L361, L654; PlayerController L509; Object L1949). Not built
+      or played.
+
+### 2026-12-01 — Session 12 (continued): 1.0.3 window, second layout (not built or tested)
+- **Seen (Kc's screenshot, local\m7-logs\m7-103-notice.png, 1.0.3 first
+  build, test-backed):** the window shows on the main menu above the row,
+  centred over CO-OP (its centre lines up with the button's); the text is
+  left-aligned in the large title and body fonts; the X is a full-width
+  game button sticking out past the panel's right edge; DON'T SHOW AGAIN
+  and READ MORE sit along the bottom. No log was sent with it.
+- **Kc:** "It looks off. The text should be centered. the X should be a
+  square in the top right. Make the text a bit smaller if you can. Don't
+  show agian should take about a third horizontally left-alignted, and
+  then replaced Read More with '...' with a hyperlink to the steam
+  workshop page. If you can't hyperlink, remove the button."
+- **Hyperlink: not possible (found):** a search of SrcOrig found no URL or
+  browser call (no "WebPage", "OpenURL", "LaunchURL" and the like), and
+  the Steam overlay calls in OnlineSubsystemSteamworks.uc open fixed pages
+  only (L3114-4092: feedback, gamer card, messages, achievements, invite,
+  marketplace, friends). No game UI file uses an `href`. So READ MORE and
+  the clipboard copy are removed; "..." stays as plain text.
+- **Changed (code, X2TC_CoopUpdateNotice rewritten; a file I created this
+  session):**
+  - all text centred (UIUtilities_Text.AlignCenter over the full width)
+    and smaller: title 24, body 18 (the game's 32 and 22,
+    UIUtilities_Text.uc L14-15);
+  - the X is a 28x28 UIBGBox inside the top-right corner with a centred
+    "X"; DON'T SHOW AGAIN is a UIBGBox a third of the width, bottom left.
+    Both highlight under the mouse (bHighlightOnMouseEvent) and act on the
+    left mouse release (FXS_L_MOUSE_UP, as UIButton does, UIButton.uc
+    L322). A UIButton was dropped for these because it sizes itself to its
+    label.
+  - Height 150 (was 176). Placement and saving unchanged.
+- **Changed (docs):** checklists/patch-103.md (the new layout; the READ
+  MORE step and log line removed); plans/patch-103-plan.md (a revision
+  note at the top); release/update-notes-1.0.3.md (no READ MORE).
+- **Checks:** the syntax check flagged a parameter `ParentPanel` (an
+  inherited field's name); renamed to Holder; rerun: 37 files, 0
+  problems. No clash of the new names with UIPanel or Actor. CRLF, tabs,
+  no trailing spaces.
+- **Guesses the test decides:** the mouse reaches the boxes and their
+  labels; the highlight; the centred text fits on one line each.
+- **Session 12 prompt log (continued):**
+  - **Prompt:** "Uploaded m7-103-notice. It looks off. [...] If you can't
+    hyperlink, remove the button."
+    - **Provided:** the second layout above, the hyperlink finding, and
+      the updated checklist, plan and notes.
+    - **Misreads / rule breaks:** none noticed. The window's placement
+      looked off only because of the oversized X; it was already centred
+      over CO-OP, so placement wasn't changed.
+    - **How It Was Verified:** the screenshot; greps and reads of SrcOrig
+      (UIText L20-120, UIUtilities_Text L155-230 and L280-330, UIButton
+      L228-262 and L322, UIPanel L200-240, L361-372 and L502-525, UIBGBox
+      L15-65 and L104-116, the overlay calls in OnlineSubsystemSteamworks);
+      the syntax and format checks. Not built or played.
+
+### 2026-12-01 — Session 12 (continued): 1.0.3 window, third layout (not built or tested)
+- **Seen (test-backed, local\m7-logs\m7-103-notice-2.png, the second
+  layout built by Kc):** centred, smaller text; the square X inside the
+  top-right corner; DON'T SHOW AGAIN a third wide at the bottom left; the
+  window centred over CO-OP. Everything rendered as written. No log sent.
+- **Kc:** [the same screenshot marked up: the empty left and right parts
+  scribbled out, the old X and DON'T SHOW AGAIN spots painted over, the X
+  beside the title and DON'T SHOW AGAIN in the middle] "Looks better,
+  almost good. Can you please edit it like this? Center the dont show
+  again button, and about decrease the horizontal size by about 40%"
+- **Changed (X2TC_CoopUpdateNotice):** width 400 -> 240; DON'T SHOW AGAIN
+  a 140-wide box centred along the bottom; the X stays in the top-right
+  corner, now beside the title. Header updated.
+- **Fit (from the screenshot, a guess until seen):** at about 1.34 screen
+  pixels per unit, the longest line ("- Rejoin while loading fixed") is
+  about 180 units and the title about 130, so both fit in 240, and the X
+  (from 204) clears the title's right edge (about 185).
+- **Changed (docs):** checklists/patch-103.md (the new layout);
+  plans/patch-103-plan.md (a second revision note).
+- **Checks:** syntax check 37 files, 0 problems; CRLF.
+- **Session 12 prompt log (continued):**
+  - **Prompt:** [marked-up screenshot] "m7-103-notice-2.png Looks better,
+    almost good. Can you please edit it like this? Center the dont show
+    again button, and about decrease the horizontal size by about 40%"
+    - **Provided:** the third layout above.
+    - **Misreads / rule breaks:** none noticed. I compared the marked-up
+      image with the unmarked m7-103-notice-2.png (a crop in my
+      scratchpad, made with Python) to read the painted-over spots as the
+      old positions.
+    - **How It Was Verified:** both screenshots; the syntax check. Not
+      built or played.
+
+### 2026-12-01 — Session 12 (continued): 1.0.3 window accepted; publish guide (no code)
+- **Seen (Kc's screenshot, third layout, test-backed):** the narrow window
+  above CO-OP with centred text, the X beside the title and DON'T SHOW
+  AGAIN centred. Kc: "Looks good to me now."
+- **Checked:** the SDK's built mod (`...\SDK\XComGame\Mods\X2TacticalCoop`,
+  what the uploader sends) is the latest build: Script\X2TacticalCoop.u
+  dated Dec 1 02:30, newer than the last X2TC_CoopUpdateNotice.uc edit,
+  with the 1.0.3 bullets in it; Config holds XComX2TacticalCoopNotes.ini;
+  the .XComMod has publishedFileId=3847962847 and the short description.
+- **Not yet tested (checklists/patch-103.md):** the menu with the window
+  open (Part 1.2), X and DON'T SHOW AGAIN surviving a restart (Part 2),
+  and the short co-op check on 1.0.3 (Part 3). No 1.0.3 logs yet.
+- **Provided (chat only):** yes to Kc's reading of X and DON'T SHOW AGAIN
+  (from the code, untested); commit now; finish Parts 1.2-3 before
+  publishing; the upload steps with the Alternative Mod Uploader, from
+  the 1.0.0 upload record (LOG.md 2026-11-29 entries): Steam Cloud space
+  first, the SDK's .XComMod, the existing item, the small preview, the
+  change note, then the page (description, What's new) and the
+  Workshop-copy load check. **Guess flagged:** the uploader sends the
+  .XComMod's short description, so an update may replace the page's
+  BBCode description; Kc copies it first and re-pastes if needed.
+- **Session 12 prompt log (continued):**
+  - **Prompt:** [screenshot of the third layout] "Looks good to me now. So
+    x closes till next version and dont show again closes it as long as
+    the config stays right? Is this good to commit and publish now? Give
+    me the guide on how to publish it using the alternative mod uploader,
+    which is how I published it originally"
+    - **Provided:** the answers and the guide in chat.
+    - **Misreads / rule breaks:** none noticed. No Steam or game files
+      were changed; the SDK's mod folder was only read.
+    - **How It Was Verified:** reads of LOG.md L8310-8380 and L8514-8705
+      (the 1.0.0 upload); a listing and greps of the SDK's built mod
+      folder.
+
+### 2026-12-01 — Session 12 (continued): 1.0.3 run read; saved values reset each launch; rebuild 2 written (not built)
+- **Test:** checklists/patch-103.md, mod 1.0.3, buildid 8270065. Logs:
+  local\m7-logs\m7-103-pc-1, -pc-2, -laptop-1, -laptop-2.
+- **Failed (test-backed):** neither close lasted past a restart.
+  - PC: "closed (X); version 1.0.3 marked as seen" (pc-1 L180); next
+    launch "shown for version 1.0.3" (pc-2 L163).
+  - Laptop: "DON'T SHOW AGAIN clicked" (laptop-1 L171); next launch
+    "shown" (laptop-2 L149).
+- **Found (test-backed): owner memory has the same problem, and always
+  had.** Every PC log since 0.9.6 that logs it starts at "0 entries in
+  the file" (m4-096-pc-1 L570, m4-098-pc-1 L517, m4-099-pc-1 L427,
+  m4-100-pc-1 L271, m4-100-pc-2 L303, m7-103-pc-2 L366), even after an
+  earlier launch saved entries (m4-098-pc-1 L15187: 4). The counts that
+  grew (7, 8 in m7-101-pc-1) grew within one launch. So the regression
+  run's "no soldier memory" (Kc) was this, not a missing history.
+- **Cause (strong guess):** both files ship a default in the mod's Config
+  folder (XComX2TacticalCoopOwners.ini; 1.0.3's XComX2TacticalCoopNotes.ini),
+  and the game rebuilds the player's copy from it at launch. The
+  Highlander saves its "do not show me this again" choices to
+  X2WOTCCommunityHighlander_NullConfig.ini (CHModDependency.uc L118-122;
+  X2WOTCCH_UIScreenListener_ShellPopup.uc L5-8, SaveConfig at L179) and
+  ships no file of that name (its Config folder and the whole clone,
+  checked).
+- **Also from Kc:** the window jumped when the join screen opened and
+  closed, and after quitting a mission it sat at the screen's left edge
+  until CO-OP appeared. "You can just make it so it only shows up in the
+  initial main menu load, and it doesn't need to load afterwards."
+- **Passed (test-backed, Part 3):** a join, LEAVE, rejoin and the host
+  leaving on 1.0.3 (pc-2 L376-527; laptop-2 L181-689, "disconnected at
+  once" at L689); no Accessed None in any of the four logs.
+- **Changed (rebuild 2, still 1.0.3):**
+  - X2TC_CoopUpdateNotice: `config(X2TacticalCoop_NullConfig)`;
+    Config\XComX2TacticalCoopNotes.ini deleted (a file I created this
+    session). Shown only on the first main menu of a launch; hidden until
+    the CO-OP button has a width and the same place on two checks 0.2 s
+    apart, then placed once (no more following).
+  - X2TC_CoopFixes: `bNoticeOfferedThisLaunch` with
+    NoticeOfferedThisLaunch/MarkNoticeOffered (never saved, so it resets
+    each launch).
+  - checklists/patch-103.md (rebuild 2 notes and two extra checks);
+    plans/patch-103-plan.md (a rebuild note).
+- **Not changed:** owner memory. Fixing it the same way is one line
+  (its class's config name) and is Kc's call for 1.0.3.
+- **Checks:** syntax check 37 files, 0 problems; names checked against
+  UIPanel, Actor and Object; CRLF, tabs, no trailing spaces.
+- **Session 12 prompt log (continued):**
+  - **Prompt:** "PC one comes back after clicking X and restarting. Laptop
+    one also shows after clicking don't show again. Logs attached. Also
+    noticing that the version notice box kinda bounces around a bit when
+    opening and closing the join interface. When I quit from the game to
+    the main menu, the version pop up sits on the left edge of the screen
+    before the co-op button loads in. You can just make it so it only
+    shows up in the initial main menu load, and it doesn't need to load
+    afterwards. Logs atached"
+    - **Provided:** the reading above and rebuild 2.
+    - **Misreads / rule breaks:**
+      - My plan said owner memory's saving was test-backed across
+        launches ("its entries persisted across launches"). The logs show
+        the counts only grew within a launch; that claim was wrong, and so
+        was building the notice on it.
+      - The regression reading put Kc's "no soldier memory" down to "no
+        co-op history in that campaign" without checking the entry count.
+    - **How It Was Verified:** greps of the four m7-103 logs and of every
+      "Coop memory: N entries" line in m4-logs and m7-logs; reads of the
+      Highlander's CHModDependency.uc L110-130 and
+      X2WOTCCH_UIScreenListener_ShellPopup.uc L1-40, L170-182; a find for
+      "*NullConfig*" in the clone; the syntax and format checks. Not built
+      or played.
+
+### 2026-12-01 — Session 12 (continued): 1.0.3 rebuild 2 passed (no code)
+- **Test:** rebuild 2 of 1.0.3, buildid 8270065. Logs: local\m7-logs\
+  m7-103-pc-3, -pc-4, -laptop-3, -laptop-4. Kc: "extra checks pass".
+- **Passed (test-backed):**
+  - **X lasts past a restart:** PC "closed (X); version 1.0.3 marked as
+    seen" (pc-3 L181); next launch "not shown (never show=False, last
+    closed=1.0.3 ...)" (pc-4 L163).
+  - **DON'T SHOW AGAIN lasts:** laptop "DON'T SHOW AGAIN clicked"
+    (laptop-3 L166); next launch "not shown (never show=True ...)"
+    (laptop-4 L151).
+  - So saving to a config file the mod doesn't ship works; this confirms
+    the cause found for the reset.
+  - **First menu only, no jumping:** Kc's extra checks (the join screen
+    opened and closed with the window up; back from a Skirmish, no
+    window). The logs can't show these: the window was already closed in
+    pc-4 and laptop-4.
+  - **Co-op:** join, LEAVE, rejoin and the host leaving in
+    Plot_TWN_Guerilla_LgObj_Fence (pc-4, laptop-4); no Accessed None in
+    any of the four logs.
+- **Still broken (test-backed, not a 1.0.3 regression):** owner memory
+  starts at 0 entries each launch (pc-4 L309). Kc didn't choose to fix it
+  in 1.0.3, so it's left as is; a known-issues row is added to
+  release/update-notes-1.0.3.md.
+- **Verdict given:** good to upload 1.0.3. Open: Steam joins not
+  retested since 0.9.8; owner memory across restarts.
+- **Changed:** release/update-notes-1.0.3.md (the owner-memory row); this
+  entry. No code.
+- **Session 12 prompt log (continued):**
+  - **Prompt:** "extra checks pass logs attached. Good to go?"
+    - **Provided:** the reading above, the verdict, and a reminder of the
+      upload steps.
+    - **Misreads / rule breaks:** Kc's message didn't answer the
+      owner-memory question; I took that as not in 1.0.3 rather than
+      changing code.
+    - **How It Was Verified:** greps of the four logs (notes, version,
+      memory, joins, leaves, Accessed None, maps).

@@ -19,7 +19,8 @@
 //  per-update X2TC lines run only while it's on.
 //  There's no switch for an auto-invite:
 //  auto-invite written and removed before any build -- Kc
-//  Also holds one camera diagnostic flag (CameraOverrideRan).
+//  Also holds one camera diagnostic flag (CameraOverrideRan) and, since 1.0.3, whether the
+//  update window already had its one chance this launch (NoticeOfferedThisLaunch).
 //
 //  Relies on (paths in Development\SrcOrig): nothing beyond Core\Classes\Object.uc.
 //---------------------------------------------------------------------------------------
@@ -55,7 +56,8 @@ const FIX_CATCH_UP = 25;      // the game's fast mode on the partner while it's 
 const FIX_SKIP_AHEAD = 26;     // 0.9.6: the partner jumps to the newest frame when far behind
 const FIX_HACK_METER = 27;     // 0.9.9: the partner's hack meter shows the host's roll
 const FIX_MC_GROUP = 28;       // 0.9.11: a mind-controlled unit leaves its old AI group (host)
-const FIX_COUNT = 29;
+const FIX_DROP_LINK = 29;      // 1.0.2: the partner disconnects as soon as HOST DISCONNECTED shows
+const FIX_COUNT = 30;
 
 // The Verbose log switch at launch (true: playtest builds; false: 1.0).
 const VERBOSE_DEFAULT = false;
@@ -92,7 +94,9 @@ var config bool bTargetRefreshOff;
 var config bool bCatchUpOff;
 var config bool bHackMeterOff;
 var config bool bMCGroupOff;
+var config bool bDropLinkOff;
 var config bool bCameraOverrideRan; // diagnostics: X2TC_Action_CameraFollowUnit has run this launch
+var config bool bNoticeOfferedThisLaunch; // 1.0.3: the update window already had its one chance this launch
 var config bool bVerboseFlipped;    // true once the Verbose log switch differs from VERBOSE_DEFAULT
 
 // True while the per-frame and per-update lines should be logged.
@@ -116,6 +120,18 @@ static function MarkCameraOverrideRan()
 static function bool CameraOverrideRan()
 {
 	return default.bCameraOverrideRan;
+}
+
+// 1.0.3: the update window (X2TC_CoopUpdateNotice) shows only on the first main menu of
+// a launch. Kept here because this class is never saved, so the flag resets each launch.
+static function bool NoticeOfferedThisLaunch()
+{
+	return default.bNoticeOfferedThisLaunch;
+}
+
+static function MarkNoticeOffered()
+{
+	default.bNoticeOfferedThisLaunch = true;
 }
 
 // True if the fix runs now: its switch is on and safe mode is off.
@@ -162,6 +178,7 @@ static function bool GetSwitch(int Fix)
 		case FIX_SKIP_AHEAD:     return !default.bSkipAheadOff;
 		case FIX_HACK_METER:     return !default.bHackMeterOff;
 		case FIX_MC_GROUP:       return !default.bMCGroupOff;
+		case FIX_DROP_LINK:      return !default.bDropLinkOff;
 	}
 	return false;
 }
@@ -199,6 +216,7 @@ static function SetSwitch(int Fix, bool bOn)
 		case FIX_SKIP_AHEAD:     default.bSkipAheadOff = !bOn; break;
 		case FIX_HACK_METER:     default.bHackMeterOff = !bOn; break;
 		case FIX_MC_GROUP:       default.bMCGroupOff = !bOn; break;
+		case FIX_DROP_LINK:      default.bDropLinkOff = !bOn; break;
 		default: return;
 	}
 	`log("Coop fixes: " $ FixName(Fix) @ "switched" @ (bOn ? "ON" : "OFF") $ ";" @ StateText(), , 'X2TC');
@@ -244,6 +262,7 @@ static function string FixName(int Fix)
 		case FIX_SKIP_AHEAD:     return "Partner screen: skip ahead when far behind";
 		case FIX_HACK_METER:     return "Hacks: the partner's meter shows the host's roll";
 		case FIX_MC_GROUP:       return "Mind control: the unit leaves its old group";
+		case FIX_DROP_LINK:      return "Stability: partner drops the link when the host is lost";
 	}
 	return "unknown fix" @ Fix;
 }
@@ -295,6 +314,7 @@ static function string ShortName(int Fix)
 		case FIX_SKIP_AHEAD:     return "skip ahead";
 		case FIX_HACK_METER:     return "hack meter";
 		case FIX_MC_GROUP:       return "mc group";
+		case FIX_DROP_LINK:      return "drop link";
 	}
 	return "fix" $ Fix;
 }

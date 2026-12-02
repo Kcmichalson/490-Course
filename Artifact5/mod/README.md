@@ -52,6 +52,7 @@ X2TacticalCoop/Src/X2TacticalCoop/Classes/  UnrealScript classes (36):
                                               closes the stock replay screen on the partner
     X2TC_CoopMenuBar                          the CO-OP button in the retail main menu's bottom row
     X2TC_CoopJoinScreen                       JOIN (STEAM), JOIN BY IP and CANCEL (1.0.1)
+    X2TC_CoopUpdateNotice                     the main menu's "what's new" window above CO-OP (1.0.3)
     X2TC_CoopMenu                             the Co-op icon and its panel on the tactical HUD
     X2TC_CoopSquadScreen                      the owner of each soldier and the session's settings
     X2TC_CoopFixesScreen                      CO-OP: EXPERIMENTAL FIXES: SAFE MODE, one switch per fix,

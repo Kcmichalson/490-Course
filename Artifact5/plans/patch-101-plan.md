@@ -18,6 +18,10 @@ questions:
 
 Source: research/code-audit-1.0.md. Version 1.0.1, Verbose still off.
 
+**Version note (Kc, 2026-12-01):** 1.0.2 is the stale-connection fix only
+(plans/patch-102-plan.md). Everything below marked "1.0.2" (the C6
+deletions, the camera idea, the rest of "Later") moves to **1.0.3**.
+
 ## A. Docs (no rebuild)
 1. release/friend-setup.md L33: only CO-OP: END TURN and Backspace/End
    ask first; the game's End Turn icon is disabled while the partner can

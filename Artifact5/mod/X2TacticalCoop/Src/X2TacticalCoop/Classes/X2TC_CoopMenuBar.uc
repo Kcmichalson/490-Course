@@ -16,6 +16,8 @@
 //      layout (L312-338), and the shell's mouse handler (UIFinalShell.uc L205).
 //    - Not a class override; the stock buttons are untouched. Only on UIFinalShell (the
 //      retail menu); elsewhere X2TC_CoopListener keeps its top-right buttons.
+//    - 1.0.3: also opens the "what's new" window above the button
+//      (X2TC_CoopUpdateNotice), when it should show.
 //
 //  Relies on (paths in Development\SrcOrig):
 //    XComGame\Classes\UIShell.uc                   (MainMenuContainer L35, MainMenu L36,
@@ -51,6 +53,9 @@ static function bool AddToMainMenu(UIScreen Shell)
 	Helper.Hide();
 	Helper.EnsureButton();
 	Helper.SetTimer(0.5, true, nameof(EnsureButton));
+	// 1.0.3: the "what's new" window above the CO-OP button, if this version's notes
+	// haven't been closed yet.
+	class'X2TC_CoopUpdateNotice'.static.MaybeShow(UIFinalShell(Shell));
 	return true;
 }
 

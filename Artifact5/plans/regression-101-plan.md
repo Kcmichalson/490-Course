@@ -10,7 +10,11 @@ plan so the PC can reference it later"
 asked for the full checklist (2026-11-30, Session 12, on the PC)**, taken
 as approval; answers under "Questions for Kc". Run sheet:
 checklists/regression-101.md (friend: checklists/regression-101-friend.md).
-Nothing here changes code. Every result is a **guess** until a step below
+**Run 2026-11-30 to 12-01 (logs in local\m7-logs\, m7-101-*); results in
+LOG.md, "Session 12 (continued): 1.0.1 regression run read".** Match 4
+(Steam) not run yet. Plan error found in the run: step M1.6 "Laptop: End
+asks first" is wrong; Backspace/End are host-only by design
+(X2TC_CoopInput.uc L94-97). Nothing here changes code. Every result is a **guess** until a step below
 shows it.
 
 **Sources:**

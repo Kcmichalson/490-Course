@@ -224,6 +224,8 @@ var int LastPingSecond;
 var bool bHistoryRequested;   // guest: asked the host for its history
 var bool bHistorySent;        // host: sent it once
 var bool bClosingOnPurpose;   // 1.0.1: this PC is closing the connection itself (no "host disconnected" dialog)
+var bool bHostClosePending;   // 1.0.2: host: a connection closed; the next poll decides whether the partner is gone
+var bool bGuestDropPending;   // 1.0.2: guest: the host was lost; the next poll disconnects (FIX_DROP_LINK)
 var bool bLoadingMission;     // guest: received it and opened the map
 var bool bMissionTimerStarted; // guest: poll restarted on the mission map
 
@@ -1813,6 +1815,20 @@ function Poll()
 		`log("Coop" @ RoleName() $ ": state server=" $ bServer @ "client=" $ bClient @ "connections=" $ NumConnections @ "at" @ Seconds $ "s", , 'X2TC');
 	}
 
+	// 1.0.2: a connection closed since the last poll (OnConnectionClosed).
+	if (Role == eCoopRole_Host && bHostClosePending)
+	{
+		HostCheckClosedConnection(NumConnections);
+	}
+	// 1.0.2: the guest lost the host; drop its own connection now (FIX_DROP_LINK).
+	if (Role == eCoopRole_Guest && bGuestDropPending)
+	{
+		bGuestDropPending = false;
+		bClosingOnPurpose = true;
+		NetworkMgr.Disconnect();
+		`log("Coop guest: disconnected at once (host lost; the dialog no longer keeps the connection)", , 'X2TC');
+	}
+
 	// Host: log player-turn starts and send new frames to a following guest.
 	if (Role == eCoopRole_Host && bGuestFollowing)
 	{
@@ -3277,7 +3293,10 @@ function OnConnectionClosed(int ConnectionIdx)
 	local X2TC_CoopReplayMgr Follower;
 
 	`log("Coop" @ RoleName() $ ": connection closed (connection" @ ConnectionIdx $ ")", , 'X2TC');
-	class'X2TC_CoopStatus'.static.Show((Role == eCoopRole_Host) ? "partner disconnected" : "disconnected from the host", true);
+	if (Role != eCoopRole_Host)
+	{
+		class'X2TC_CoopStatus'.static.Show("disconnected from the host", true);
+	}
 	// The guest in a mission lost the host (the host quit, crashed or closed the
 	// session): tell the player and offer the way back to the main menu.
 	if (Role == eCoopRole_Guest && bFollowerInstalled)
@@ -3301,12 +3320,42 @@ function OnConnectionClosed(int ConnectionIdx)
 		else
 		{
 			`log("Coop guest: WARNING: the host disconnected during the mission (frames=" $ `XCOMHISTORY.GetNumGameStates() $ ")", , 'X2TC');
+			// 1.0.2: disconnect at the next poll, not only when the dialog is clicked. While
+			// the dialog stayed up, this PC's network driver kept running, and the host's next
+			// mission accepted it as an extra connection; its timeout then looked like the
+			// partner leaving. Disconnecting shuts the driver down, as LEAVE does. Not from
+			// inside this handler: Disconnect raises another close notification.
+			if (class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_DROP_LINK))
+			{
+				bGuestDropPending = true;
+			}
 			ShowGuestLeaveDialog("CO-OP: HOST DISCONNECTED", "The connection to the host was lost. Returning to main menu.");
 		}
 	}
 	if (Role == eCoopRole_Host)
 	{
+		// 1.0.2: decide at the next poll (HostCheckClosedConnection). While this handler
+		// runs, the closing connection still counts; one poll later a real leave reads 0
+		// connections, while a stale extra connection's close leaves the partner's in place.
+		bHostClosePending = true;
+	}
+}
+
+// Host, from Poll: a connection closed since the last poll. With none left, the partner is
+// gone (status and HostPartnerGone, as before 1.0.2). With one left, an extra connection
+// closed (for example the partner's old connection from the previous mission, accepted
+// when this mission started hosting), and the partner is still here.
+function HostCheckClosedConnection(int NumConnections)
+{
+	bHostClosePending = false;
+	if (NumConnections == 0)
+	{
+		class'X2TC_CoopStatus'.static.Show("partner disconnected", true);
 		HostPartnerGone();
+	}
+	else
+	{
+		`log("Coop host: an extra connection closed; the partner is still connected (connections=" $ NumConnections $ ")", , 'X2TC');
 	}
 }
 
@@ -4535,6 +4584,8 @@ function ResetSession()
 	bHistoryRequested = false;
 	bHistorySent = false;
 	bClosingOnPurpose = false;
+	bHostClosePending = false;
+	bGuestDropPending = false;
 	HackWatchLockedName = '';
 	LastTurnTeam = eTeam_None;
 	MovesReceived = 0;

@@ -10769,3 +10769,55 @@ plans/stretch-roadmap.md, goal 6.
       changing code.
     - **How It Was Verified:** greps of the four logs (notes, version,
       memory, joins, leaves, Accessed None, maps).
+
+### 2026-12-03 — Session 13: the >41-mod disconnect reproduced; 1.0.4 plan drafted (no code)
+- **Report (Workshop comment, 2026-12-02, pasted by Kc):** a commenter's
+  partner disconnected right after connecting with more than 41 mods on;
+  they also saw wrong unit positions on stages 2 and 3 of multi-part
+  missions (no log). The second report is still a guess with no test.
+- **Kc's test (1.0.3, build 8270065, LAN, JOIN BY IP):** 50 generated
+  dummy mods (X2TC_DummyMod_Test_01 to 50) on both PCs. Logs:
+  local/m7-logs/m7-103-pc-5.log and m7-103-laptop-5.log.
+- **Result (test-backed): the ping overflows one channel bunch.**
+  - laptop-5 L280-286: "connected" at [0031.79], then
+    "Error: XCom channel bunch overflowed", the engine closes the
+    connection, and only then our "ping 1 sent (version 1.0.3)" line (it
+    is logged after the send call).
+  - pc-5 L514-522: the host accepted the connection and saw it close
+    5.8 s later; no ping or content line was ever received.
+  - The ping carries the version and ContentList() as strings in one
+    remote command (X2TC_CoopSession L2007-2010; the pong at L2239-2241).
+    A good join's list is 133 characters (pc-2 and pc-4: 5 DLC + 3 mods).
+    With 50 dummy names it is about 1,430 characters (worked out, not
+    logged).
+  - The exact bunch limit is still unknown; it is somewhere between
+    those two sizes.
+  - The laptop also had Workshop mod 1123260291 on, which the PC didn't;
+    the overflow closed the connection before any comparison ran.
+- **Other remote commands checked (by reading, not tested):** the only
+  ones whose size grows are X2TC_Narrative (one path and template name per
+  pending moment), X2TC_GuestMove and X2TC_GuestAbility (12 bytes a tile),
+  and X2TC_MoveResult (a reason string). All are far smaller than the ping
+  in normal play; the plan adds a size guard rather than changing them.
+- **Plan:** the 1.0.4 plan in chat, waiting for Kc's approval. No code
+  changed.
+- **Session 13 prompt log:**
+  - **Prompt:** "Is this a lead? You're on extremely low usage remaining
+    so if it's an obvious non-destructive fix go for it." (no attachment)
+    - **Provided:** checked the files I had open; not a lead; only the
+      README heading "Kept until 1.0.2" is stale. No change.
+    - **Misreads / rule breaks:** Kc meant a Workshop comment they forgot
+      to paste; I guessed at "this" instead of asking.
+  - **Prompt:** "Sorry I forgot to give you the message" [the Workshop
+    comment above].
+    - **Provided:** both reports are leads; the mod list is sent as one
+      string (ContentList); tests to run. No change.
+  - **Prompt:** [Kc's reproduction above; asked me to read both logs and
+    record the result, plan the 1.0.4 fix (count + hash with a chunked
+    mismatch fallback, or chunk ContentList into ~300-character commands),
+    check other remote commands for the same cap, include a checklist for
+    a matching and a mismatched 50-mod join, and wait for approval].
+    - **Provided:** this entry and the plan in chat.
+    - **How It Was Verified:** greps of both logs (connection, overflow,
+      ping lines), the send sites in Classes/, and the content-list length
+      in pc-2 and pc-4. Build ID read from appmanifest_268500.acf.

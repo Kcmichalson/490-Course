@@ -10932,3 +10932,85 @@ No game build or mod test ran (build ID unchanged at 8270065).
     - **Misreads / rule breaks:** none.
     - **How It Was Verified:** confirmed this `LOG.md` edit in
       `tool-log/2026-12-03.jsonl`.
+
+### 2026-12-03 — Session 15 (Antigravity): 1.0.4 >41-mod handshake fix and size guard written (not built or tested)
+On the PC, **Antigravity**. **Nothing was built or run in game; the code is untested.** Last recorded game build ID: 8270065 (`appmanifest_268500.acf` is blocked by the hook, so not re-read this session).
+
+- **Planned:** `plans/patch-104-plan.md` (approved by Kc from Session 13's draft, with 300-char chunks, 10 s timeout, fixing the stale README heading, and keeping the multi-stage mission wrong-positions report out of 1.0.4).
+- **Changed (code, in `mod/X2TacticalCoop/Src/X2TacticalCoop/Classes/`):**
+  - `X2TC_CoopSession.uc`:
+    - `X2TC_Ping` and `X2TC_Pong` now carry only `Number` (int), `ModVersion()` (string first, so 1.0.3 peers with small mod lists still show `CO-OP: VERSION MISMATCH`), and total `X2TC_ContentPart` piece count (int, `0` on mismatch). Version check runs before reading piece counts or sending pieces.
+    - Added `X2TC_ContentPart` (`CMD_CONTENT_PART`, `CONTENT_PART_CHARS = 300`, `CONTENT_TIMEOUT_SECONDS = 10`): after matching-version ping/pong, both sides send their pieces (`PartIndex`, `TotalParts`, up to 300 chars of `ContentList()`), store incoming pieces by index, and reassemble + compare only once all expected pieces arrive (`MaybeFinishContentCheck`). If `CMD_REQUEST_HISTORY` arrives on the host before all guest parts finish arriving, `bPendingHistoryRequest` holds it until parts match. `HostPartnerGone()` and `ResetSession()` clear content-reassembly state via `ResetContentState()`.
+    - Timeout in `Poll()`: if pieces are still missing after 10 s, `OnContentCheckTimeout()` logs `CONTENT TIMEOUT`, sets `bContentMismatch = true`, and shows `CO-OP: MOD CHECK TIMED OUT` (guest also calls `CancelGuestConnect`).
+    - Capped dialog diff: `ContentDifference` keeps full output when `MaxItems` is omitted (`Launch.log`) and caps total shown items at `CONTENT_DIFF_DIALOG_MAX = 5` + `, and N more` for `CO-OP: DIFFERENT MODS OR DLC` (splitting the 5-item budget if both sides have extra items).
+    - Added `SendCoopCommand(Command, Params, optional NetworkMgr)` (`MAX_REMOTE_COMMAND_BYTES = 800`): logs byte size when `Verbose()` is on, refuses to send and logs if over the cap. Every `SendRemoteCommand` call in `X2TC_CoopSession.uc` now routes through `SendCoopCommand`; `SendGuestMove` and `SendGuestAbility` abort cleanly without locking `LastOwnActionTime` if refused (and `SendGuestMove` clears `m_bIsMoving`), and `SendMoveResult` falls back to a short reason if the full reason exceeds the cap.
+  - `X2TC_CoopNarrativeSync.uc`: `HostSendLines` routes `CMD_NARRATIVE` through `SendCoopCommand` and logs `"not sent (size guard)"` if refused.
+  - `X2TC_CoopLagLog.uc`: `HostAnswerTimePing` and `GuestMaybeTimePing` route `CMD_TIME_PONG` and `CMD_TIME_PING` through `SendCoopCommand`.
+  - `X2DownloadableContentInfo_X2TacticalCoop.uc`: bumped `X2TC_VERSION` to `"1.0.4"`.
+  - `X2TC_CoopUpdateNotice.uc`: updated `BULLET_1` (`"Large mod lists fixed"`) and `BULLET_2` (`"Mod diff dialog capped"`).
+- **Changed (docs):**
+  - `plans/patch-104-plan.md` (new, approved).
+  - `mod/README.md`: fixed stale `"Kept until 1.0.2"` heading to `"Legacy shell and trace listeners (deletion proofs in plans/patch-101-plan.md)"` and class count `36` -> `37`.
+  - `release/update-notes-1.0.4.md` (new draft).
+  - `checklists/patch-104.md` (new 4-part build + test checklist).
+- **Problems:** none. Note: an initial `rg` search failed because `rg` is not installed on this PC (switched to PowerShell `Select-String`), and a broad SDK `Select-String` command was cancelled and replaced with targeted reads.
+- **Checks (static only, no build or game run):**
+  - `python tools/check_unrealscript.py`: `checked 37 files; problems: 0`.
+  - `Select-String` across `Classes/*.uc` for `SendRemoteCommand`: only the single guarded call inside `SendCoopCommand` (`X2TC_CoopSession.uc` L2051) remains.
+  - Python CRLF + tab-indent check on all 5 edited `.uc` files: all `CRLF=True`, `space_indent=0`.
+  - `tool-log/2026-12-03.jsonl` confirmed all allowed Antigravity calls logged (`agent: "antigravity"`, `status: "requested"` + `"ok"`).
+- **Next:** Kc runs `checklists/patch-104.md` (build, package, and 4-part test on PC + laptop), then shares the logs for review.
+- **Session 15 prompt log:**
+  - **Prompt 1:** [Approved and asked to implement Session 13's 1.0.4 plan: save `plans/patch-104-plan.md`, chunk `ContentList()` into 300-char `X2TC_ContentPart` commands with 10 s timeout, keep version first in ping/pong, cap mismatch dialog at 5 differences + `"and N more"`, add size-guard helper on all remote commands and check `X2TC_Narrative`/`X2TC_GuestMove`/`X2TC_GuestAbility`/`X2TC_MoveResult`, bump to `1.0.4` + update notes, fix `mod/README.md` stale heading, defer multi-stage positions report, run `check_unrealscript.py`, give 4-part checklist, confirm `tool-log/`, update `LOG.md`, suggest commit message.]
+    - **Provided:** read Session 13–14 logs and relevant `.uc`/SDK files, then waited after Prompt 2 paused to ask about approval mode.
+    - **Misreads / rule breaks:** none. Note: in `plans/patch-104-plan.md` item 1 ("Save the approved plan as `plans/patch-104-plan.md` first, then implement it after my approval"), the prompt simultaneously approved the plan and answered all open plan questions, so saving the plan first and proceeding with implementation matched the prompt's intent.
+    - **How It Was Verified:** reads of `SPEC.md`, `LOG.md`, `mod/README.md`, `X2TC_CoopSession.uc`, `X2TC_CoopNarrativeSync.uc`, `X2TC_CoopLagLog.uc`, `X2TC_CoopUpdateNotice.uc`, `X2DownloadableContentInfo_X2TacticalCoop.uc`, `m7-103-pc-5.log`, `m7-103-laptop-5.log`, and SDK `XComGameStateNetworkManager.uc`.
+  - **Prompt 2:** "How close are you to finishing, should I keep manually approving everything or should I stop and just set it to auto?"
+    - **Provided:** concise breakdown of remaining ~10–12 write/check tool calls and confirmation that `guard-antigravity.py` guards calls.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** direct inspection of remaining steps; no files edited on that turn.
+  - **Prompt 3:** "Okay keep going, I set it to Default"
+    - **Provided:** `plans/patch-104-plan.md`, all 1.0.4 code changes across the 5 `.uc` files, `mod/README.md` fix, `release/update-notes-1.0.4.md`, `checklists/patch-104.md`, static/format checks, `tool-log/` verification, this `LOG.md` entry, and the build + 4-part test checklist + commit message in chat.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** `python tools/check_unrealscript.py` (`checked 37 files; problems: 0`), `Select-String` confirming single `SendRemoteCommand` choke point, Python CRLF/tab check (`CRLF=True`, `space_indent=0` on all 5 edited `.uc` files), and `tool-log/2026-12-03.jsonl`. Not built with the SDK or played in game yet.
+
+### 2026-12-04 — Session 15 (continued, Antigravity): 1.0.4 test runs read (no code)
+- **Test:** `checklists/patch-104.md` runs on PC (`TOMAHAWK`, 1.0.4) + laptop (`INARIONE`, 1.0.4 and 1.0.3 in the last run), LAN, JOIN BY IP, build ID unchanged at 8270065 (last recorded; `appmanifest_268500.acf` is blocked by the hook). Logs in `local\m7-logs\m7-104-*` (all runs kept the 50 dummy mods `X2TC_DummyMod_Test_01..50` enabled).
+- **Run 1 (00:36–00:37, `m7-104-pc-1.log`, `m7-104-laptop-1.log`):**
+  - Chunked handshake succeeded without `Error: XCom channel bunch overflowed`: host sent 5 `X2TC_ContentPart`s (313, 313, 313, 313, 302 param bytes = 1,489 chars, L450–455) and received all 5 guest parts (1,432 chars, L456–460).
+  - Refused join with `CONTENT MISMATCH` because PC had 1,489 chars vs laptop's 1,432 chars (`m7-104-pc-1.log` L116–118 checked both Workshop `3847962847` and local `Mods\X2TacticalCoop`, plus 38 extra chars), and `ContentDifference` printed `"the lists differ (empty list from an older build?)"` on both sides (`pc-1` L461, `laptop-1` L288). Kc fixed the PC's enabled mods for the next runs.
+- **Test 1 — matching 50-mod join with Verbose (`m7-104-laptop-2.log`, `m7-104-pc-3.log`, `m7-104-laptop-3.log`, PASS):**
+  - PC and laptop matched at **5 `X2TC_ContentPart` pieces, 1,432 chars** across four joins (`pc-3` L423–425, L759–772; `laptop-3` L280–283, L440–443; `laptop-2` L283–286, L548–551).
+  - Verbose size-guard lines (`pc-3` L759–808): `X2TC_Pong` = 18 param bytes; `X2TC_ContentPart` = 313 param bytes (300 chars) and 245 param bytes (232 chars); `X2TC_Settings` = 12 param bytes; `X2TC_TimePong` = 8 param bytes. Zero overflows, zero `REFUSED to send` lines.
+- **Test 2 — 1-mod mismatch with `1123260291` (`FairLostTargeting`) (`m7-104-pc-5.log`; `laptop-4` and `laptop-5` are duplicates of `pc-5`, PASS on host log; laptop log overwritten):**
+  - `m7-104-pc-5.log` L413–426: PC sent `X2TC_Pong` (18 bytes) + 5 `X2TC_ContentPart`s (313/245 bytes), received all 5 guest parts, and logged `CONTENT MISMATCH (mods or DLC by name): guest only: mod:FairLostTargeting; the history will not be sent`.
+  - This also confirms `Object.ParseStringIntoArray` handles 1,432/1,454-char lists cleanly (so Run 1's empty diff was due to duplicate entries on the PC).
+- **Test 3 — many-mod mismatch (removing 41–50 on laptop + keeping `1123260291`): NOT RUN / NOT IN LOGS.** None of the `m7-104-*` logs have 40 dummy mods on the laptop, so the 5-difference dialog cap + `"and N more"` is still untested.
+- **Test 4.1 — regression with all 50 dummy mods (`m7-104-pc-6.log`, `m7-104-laptop-6.log`, PASS for join/move/leave/rejoin/host-quit):**
+  - Joined (`pc-6` L415–423; `laptop-6` L280–283, L364), laptop moved 3 times (`pc-6` L544, L618, L652), laptop left to main menu (`laptop-6` L382–398), PC logged `partner disconnected` (L1292), laptop rejoined (`pc-6` L1299–1308; `laptop-6` L436–439), PC quit and laptop showed `CO-OP: HOST DISCONNECTED` (`laptop-6` L531–532). Zero `Accessed None` in any `m7-104-*` log.
+  - Gaps not exercised in `pc-6`/`laptop-6`: guest abilities (`X2TC_GuestAbility`), Chosen narrative sync (`X2TC_Narrative`), and a small-mod (1-part) join; also Verbose was off during moves in `pc-6`.
+- **Test 4.2 — 1.0.3 vs 1.0.4 version mismatch (`m7-104-pc-7.log`, `m7-104-laptop-7.log`, FAILED TO REACH HANDSHAKE DUE TO 50 MODS ON 1.0.3):**
+  - `m7-104-laptop-7.log` (1.0.3, L224) still had all 50 dummy mods active, so its single-packet `X2TC_Ping` hit `Error: XCom channel bunch overflowed` (`L282`) and dropped the connection (`L283–298`, causing the stock `"gamer profile changed"`/connection-reset UI) before any ping reached the 1.0.4 PC (`pc-7` L417–426). Needs a small mod list on 1.0.3 to test the version-mismatch dialog.
+- **Session 15 prompt log (continued):**
+  - **Prompt 4:** "Wasn't able to join with a mod mismatch error, reason why? logs attached."
+    - **Provided:** read `m7-104-pc-1.log` and `m7-104-laptop-1.log`, explained the 1,489 vs 1,432-char `ContentList()` mismatch (including PC checking both `3847962847` and `Mods\X2TacticalCoop`), noted that chunked transport worked without bunch overflow, and offered a `SplitStrings` + mismatch-logging patch if needed. No files edited.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** direct reads of `m7-104-pc-1.log` (L90–255, L420–486), `m7-104-laptop-1.log` (L90–303), `m7-103-pc-4.log` (L310–325), `m7-101-pc-5.log` (L95–120, L380–395), and `X2TC_CoopSession.uc` (L2020–2710).
+  - **Prompt 5:** "All steps completed. Logs attached. 1123260291 is Fair Lost Targeting btw, I chose it becausei it's a veyry lightweight mod that probably wouldn't cause other issues. Decided to just do the test with all the mods enabled, should fit the regression test anyway though tell me if that isn't the case. For 4.2, when I used an outdated version of the mod, it said the gamer profile changed, not that there was a coop mod mismatch. The logs are not named as you advised, just look at every log labled 104 onwards. I accidently overwrote one of the PC logs so it's missing."
+    - **Provided:** per-test log reading above, explanation of why 1.0.3 with 50 mods hit `Error: XCom channel bunch overflowed` before version check, exact list of what passed vs what remains untested (Test 3 many-mod mismatch dialog cap, Test 4.2 with a small mod list, plus optional ability/narrative check), and this `LOG.md` update.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** `Select-String` and direct reads across all 11 `local\m7-logs\*104*.log` files (`m7-104-laptop-1..7`, `m7-104-pc-1, -3, -5, -6, -7`), noting `laptop-4`, `laptop-5`, and `pc-5` are identical copies of the PC host log for Test 2.
+
+### 2026-12-04 — Session 15 (continued, Antigravity): 1.0.4 Test 3 and Test 4.2 logs read (no code)
+- **Test 3 — many-mod mismatch (`m7-104-pc-8.log`, `m7-104-laptop-8.log`, PASS in logs; dialog text relies on on-screen check since `ShowGuestMessage` doesn't log it):**
+  - PC had all 50 dummy mods (`5` parts, 1,432 chars; Verbose on, `X2TC_Pong` 18 bytes, `X2TC_ContentPart` 313/245 bytes, L413–420); laptop had 40 dummy mods (`01`..`40`, `4` parts, 1,172 chars; `FairLostTargeting` was off).
+  - Both logs recorded the full 10-item diff: `CONTENT MISMATCH (mods or DLC by name): host only: mod:X2TC_DummyMod_Test_41, ..., mod:X2TC_DummyMod_Test_50` (`pc-8` L425, `laptop-8` L281), with no overflow.
+- **Test 4.2 — 1.0.3 vs 1.0.4 version mismatch with small mod list (`m7-104-pc-9.log`, `m7-104-laptop-9.log`, PASS):**
+  - `m7-104-pc-9.log` (1.0.4, L224, L474–475): `ping 1 received (guest version 1.0.3, mine 1.0.4), pong sent` → `VERSION MISMATCH: the guest runs 1.0.3 and this PC 1.0.4; the history will not be sent` (no `X2TC_ContentPart` pieces sent).
+  - `m7-104-laptop-9.log` (1.0.3, L222, L277–279): `ping 1 sent (version 1.0.3)` → `pong 1 received (at 7s; host version 1.0.4, mine 1.0.3)` → `VERSION MISMATCH: the host runs 1.0.4 and this PC 1.0.3; not joining`.
+  - Zero `XCom channel bunch overflowed` and zero `Accessed None` in any of the four logs.
+- **Session 15 prompt log (continued):**
+  - **Prompt 6:** "Logs attached"
+    - **Provided:** read `m7-104-pc-8.log`, `m7-104-laptop-8.log`, `m7-104-pc-9.log`, and `m7-104-laptop-9.log`; recorded Test 3 and Test 4.2 results in `LOG.md`.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** `Select-String` and reads of `m7-104-*-8.log` and `m7-104-*-9.log`, plus `tool-log/2026-12-04.jsonl`.

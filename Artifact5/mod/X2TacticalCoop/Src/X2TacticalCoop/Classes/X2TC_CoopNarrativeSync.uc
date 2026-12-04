@@ -107,8 +107,14 @@ static function HostSendLines(int FromFrame, int ToFrame)
 				class'XComGameStateNetworkManager'.static.AddCommandParam_String((NarrativeMgr.PendingNarrativeMoments[i] != none) ? PathName(NarrativeMgr.PendingNarrativeMoments[i]) : "", Params);
 				class'XComGameStateNetworkManager'.static.AddCommandParam_String((i < NarrativeMgr.PendingNarrativeMomentTemplates.Length && NarrativeMgr.PendingNarrativeMomentTemplates[i] != none) ? string(NarrativeMgr.PendingNarrativeMomentTemplates[i].DataName) : "", Params);
 			}
-			`XCOMNETMANAGER.SendRemoteCommand(CMD_NARRATIVE, Params);
-			`log("Coop narrative (host): frame" @ Frame @ "has" @ NarrativeMgr.PendingNarrativeMoments.Length @ "dynamic line(s); named to the partner", , 'X2TC');
+			if (class'X2TC_CoopSession'.static.SendCoopCommand(CMD_NARRATIVE, Params))
+			{
+				`log("Coop narrative (host): frame" @ Frame @ "has" @ NarrativeMgr.PendingNarrativeMoments.Length @ "dynamic line(s); named to the partner", , 'X2TC');
+			}
+			else
+			{
+				`log("Coop narrative (host): frame" @ Frame @ "has" @ NarrativeMgr.PendingNarrativeMoments.Length @ "dynamic line(s); not sent (size guard)", , 'X2TC');
+			}
 		}
 	}
 }

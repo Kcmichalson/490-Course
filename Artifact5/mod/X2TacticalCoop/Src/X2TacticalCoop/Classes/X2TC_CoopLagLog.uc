@@ -263,7 +263,7 @@ function HostAnswerTimePing(array<byte> RawParams)
 	Params = RawParams;
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params), Reply);
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(NowMs(), Reply);
-	`XCOMNETMANAGER.SendRemoteCommand(CMD_TIME_PONG, Reply);
+	class'X2TC_CoopSession'.static.SendCoopCommand(CMD_TIME_PONG, Reply);
 }
 
 // ---- Partner ----
@@ -284,7 +284,7 @@ function GuestMaybeTimePing(int Seconds)
 	TimePingsSent++;
 	LastTimePingSecond = Seconds;
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(NowMs(), Params);
-	`XCOMNETMANAGER.SendRemoteCommand(CMD_TIME_PING, Params);
+	class'X2TC_CoopSession'.static.SendCoopCommand(CMD_TIME_PING, Params);
 }
 
 function GuestOnTimePong(array<byte> RawParams)

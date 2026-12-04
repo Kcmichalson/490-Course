@@ -16,7 +16,7 @@ X2TacticalCoop/X2TacticalCoop.x2proj        title and description
 X2TacticalCoop/Config/                      declares and loads the script package; DLCIdentifier;
                                             the Community Highlander as a required mod
 X2TacticalCoop/Localization/                localization (.int) files
-X2TacticalCoop/Src/X2TacticalCoop/Classes/  UnrealScript classes (36):
+X2TacticalCoop/Src/X2TacticalCoop/Classes/  UnrealScript classes (37):
   Connection and session
     X2TC_CoopSession                          the co-op session: direct IP or Steam connection, history
                                               sends, partner orders, shared turn, hacks, mission end,
@@ -72,7 +72,7 @@ X2TacticalCoop/Src/X2TacticalCoop/Classes/  UnrealScript classes (36):
                                               the loaded and version lines, the passive, the Skulljack calc
     X2TC_CoopObjectLink                       Verbose only: map objects against their states, the hack probe
     X2TC_CoopShotProbe                        Verbose only: greyed-out targets on the partner
-  Kept until 1.0.2 (proofs in plans/patch-101-plan.md, "C6 deletion proofs")
+  Legacy shell and trace listeners (deletion proofs in plans/patch-101-plan.md)
     X2TC_MainMenuListener                     clears the online-check callback and logs "loaded" when the
                                               main menu opens; its MULTIPLAYER and test buttons are off
     X2TC_MPTraceListener                      Verbose only: multiplayer-shell diagnostics, unused by co-op

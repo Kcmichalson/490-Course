@@ -140,6 +140,11 @@ const COOP_PORT = 7777;
 // Remote command names. Other listeners (the game's own) see them too and ignore them.
 const CMD_PING = "X2TC_Ping";
 const CMD_PONG = "X2TC_Pong";
+const CMD_CONTENT_PART = "X2TC_ContentPart";
+const CONTENT_PART_CHARS = 300;
+const CONTENT_TIMEOUT_SECONDS = 10;
+const MAX_REMOTE_COMMAND_BYTES = 800;
+const CONTENT_DIFF_DIALOG_MAX = 5;
 const CMD_REQUEST_HISTORY = "X2TC_RequestHistory";
 const CMD_FOLLOWING = "X2TC_Following";              // guest: its follower runs
 const CMD_HISTORY_RECEIVED = "X2TC_HistoryReceived"; // guest: a partial history arrived
@@ -293,6 +298,16 @@ var bool bSteamJoinStarted;    // guest: joining the host's Steam session
 var float SteamJoinStartTime;  // 0.8.7: RealTimeSeconds when that join started
 var bool bStockInviteHandlerOff; // guest: the game's own invite handler is taken off
 var bool bContentMismatch;     // both: the other game's mods or DLC differ (by name)
+var bool bHostHandshakeStarted; // host: ping handshake initialized for this connection
+var bool bHostContentPartsSent; // host: X2TC_ContentPart pieces sent for this connection
+var bool bGuestContentPartsSent; // guest: X2TC_ContentPart pieces sent
+var bool bWaitingForContent;   // both: waiting for X2TC_ContentPart pieces from the other PC
+var bool bContentCheckDone;    // both: all expected content pieces arrived and were compared
+var bool bPendingHistoryRequest; // host: history request arrived before the guest's last content piece
+var int ContentWaitStartSecond; // both: Seconds when content wait began
+var int ExpectedOtherParts;    // both: total X2TC_ContentPart pieces expected from the other PC
+var array<string> OtherContentParts;
+var array<int> OtherContentPartSeen;
 var int LastEngineMultiplayer; // diagnostics: last logged IsMultiPlayerGame (-1 unknown, 0, 1)
 // Hack routing (X2TC_CoopHackListener).
 var int PendingHackOption;     // host: the guest's hack choice waiting for the host's hidden hack screen (-1 none, 0 cancel, 1-2 reward)
@@ -1555,11 +1570,11 @@ function GuestEndTurnPressed()
 	if (bPartnerMayEndTurn)
 	{
 		// Squad screen setting: the partner ends XCOM's turn itself.
-		`XCOMNETMANAGER.SendRemoteCommand(CMD_GUEST_END_TURN, NoParams);
+		SendCoopCommand(CMD_GUEST_END_TURN, NoParams);
 		`log("Coop turn: guest asked the host to end XCOM's turn (Partner may end the turn is on)", , 'X2TC');
 		return;
 	}
-	`XCOMNETMANAGER.SendRemoteCommand(CMD_GUEST_READY, NoParams);
+	SendCoopCommand(CMD_GUEST_READY, NoParams);
 	bReadySent = true;
 	`log("Coop turn: guest is ready to end the turn (told the host)", , 'X2TC');
 	class'X2TC_CoopTurnUI'.static.SetStatusText("Waiting for the host to end the turn");
@@ -1623,7 +1638,7 @@ function RequestOwner(int UnitID, int Owner, string Who)
 		}
 		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(UnitID, Params);
 		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Owner, Params);
-		`XCOMNETMANAGER.SendRemoteCommand(CMD_SET_OWNER, Params);
+		SendCoopCommand(CMD_SET_OWNER, Params);
 		`log("Coop owners: asked the host to give unit" @ UnitID @ "to" @ class'X2TC_CoopOwnership'.static.OwnerText(Owner), , 'X2TC');
 		return;
 	}
@@ -1699,7 +1714,7 @@ function RequestSetting(int Index, bool bValue, string Who)
 		}
 		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Index, Params);
 		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(bValue ? 1 : 0, Params);
-		`XCOMNETMANAGER.SendRemoteCommand(CMD_SET_SETTING, Params);
+		SendCoopCommand(CMD_SET_SETTING, Params);
 		`log("Coop settings: asked the host to set" @ Index @ "to" @ bValue, , 'X2TC');
 		return;
 	}
@@ -1737,7 +1752,7 @@ function SendSettings()
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(bOwnershipOn ? 1 : 0, Params);
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(bPartnerMayEndTurn ? 1 : 0, Params);
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(bPartnerMayEdit ? 1 : 0, Params);
-	`XCOMNETMANAGER.SendRemoteCommand(CMD_SETTINGS, Params);
+	SendCoopCommand(CMD_SETTINGS, Params);
 	`log("Coop settings: sent to the partner:" @ SettingsText(), , 'X2TC');
 }
 
@@ -1915,7 +1930,21 @@ function Poll()
 			{
 				SendPing(NetworkMgr);
 			}
+			if (bWaitingForContent && !bContentCheckDone && !bVersionMismatch
+				&& Seconds - ContentWaitStartSecond >= CONTENT_TIMEOUT_SECONDS)
+			{
+				OnContentCheckTimeout();
+				if (Role == eCoopRole_None)
+				{
+					return;
+				}
+			}
 		}
+	}
+	if (Role == eCoopRole_Host && bWaitingForContent && !bContentCheckDone && !bVersionMismatch
+		&& Seconds - ContentWaitStartSecond >= CONTENT_TIMEOUT_SECONDS)
+	{
+		OnContentCheckTimeout();
 	}
 
 	// The partner's time pings (clock offset for the lag lines).
@@ -1996,27 +2025,57 @@ function CancelGuestConnect(string Why)
 	class'X2TC_CoopListener'.static.SetJoinLabel(false);
 }
 
+// 1.0.4: single choke point for every SendRemoteCommand call. Logs byte size when
+// Verbose is on, and refuses to send if over MAX_REMOTE_COMMAND_BYTES so one remote
+// command never overflows an XCom channel bunch (e.g. >41 mods in one ping).
+static function bool SendCoopCommand(string Command, array<byte> Params, optional XComGameStateNetworkManager NetworkMgr)
+{
+	if (NetworkMgr == none)
+	{
+		NetworkMgr = `XCOMNETMANAGER;
+	}
+	if (NetworkMgr == none)
+	{
+		`log("Coop net: REFUSED to send" @ Command $ ": no network manager", , 'X2TC');
+		return false;
+	}
+	if (Params.Length > MAX_REMOTE_COMMAND_BYTES)
+	{
+		`log("Coop net: REFUSED to send" @ Command $ ":" @ Params.Length @ "param bytes exceeds single-bunch cap of" @ MAX_REMOTE_COMMAND_BYTES, , 'X2TC');
+		return false;
+	}
+	if (class'X2TC_CoopFixes'.static.Verbose())
+	{
+		`log("Coop net: sending" @ Command @ "(" $ Params.Length @ "param bytes)", , 'X2TC');
+	}
+	NetworkMgr.SendRemoteCommand(Command, Params);
+	return true;
+}
+
 function SendPing(XComGameStateNetworkManager NetworkMgr)
 {
 	local array<byte> Params;
+	local string LocalList;
+	local int TotalParts;
 
 	PingsSent++;
 	LastPingSecond = Seconds;
+	LocalList = ContentList();
+	TotalParts = ContentPartCount(LocalList);
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(PingsSent, Params);
-	// The mod's version rides along, so a mismatched pair is caught at JOIN.
+	// Version stays first so an older 1.0.3 host/guest still reads it and shows the version-mismatch dialog.
 	class'XComGameStateNetworkManager'.static.AddCommandParam_String(ModVersion(), Params);
-	// This game's mods and DLC by name, sorted (ContentList).
-	class'XComGameStateNetworkManager'.static.AddCommandParam_String(ContentList(), Params);
-	NetworkMgr.SendRemoteCommand(CMD_PING, Params);
-	`log("Coop guest: ping" @ PingsSent @ "sent (version" @ ModVersion() $ ")", , 'X2TC');
+	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(TotalParts, Params);
+	SendCoopCommand(CMD_PING, Params, NetworkMgr);
+	`log("Coop guest: ping" @ PingsSent @ "sent (version" @ ModVersion() $ ", content parts" @ TotalParts $ ", chars" @ Len(LocalList) $ ")", , 'X2TC');
 }
 
 function OnRemoteCommand(string Command, array<byte> RawParams)
 {
 	local XComGameStateNetworkManager NetworkMgr;
 	local array<byte> Params, Reply;
-	local int Number;
-	local string OtherVersion, OtherContent, Reason;
+	local int Number, HostPartCount, OtherPartCount;
+	local string OtherVersion, Reason;
 
 	// The lag lines' commands (X2TC_CoopLagLog).
 	if (Command == class'X2TC_CoopLagLog'.const.CMD_TIME_PING)
@@ -2219,6 +2278,12 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		return;
 	}
 
+	if (Command == CMD_CONTENT_PART)
+	{
+		ReceiveContentPart(RawParams);
+		return;
+	}
+
 	if (Command != CMD_PING && Command != CMD_PONG)
 	{
 		return;
@@ -2227,32 +2292,49 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	Params = RawParams;
 	Number = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
 
-	// Both carry the sender's mod version after the number (empty from older builds), and
-	// its mods and DLC by name.
+	// Both carry the sender's mod version first (empty from 1.0.0, string from 1.0.1+),
+	// followed by the content piece count in 1.0.4+. Check version before reading the count.
 	OtherVersion = class'XComGameStateNetworkManager'.static.GetCommandParam_String(Params);
-	OtherContent = class'XComGameStateNetworkManager'.static.GetCommandParam_String(Params);
 
 	if (Command == CMD_PING)
 	{
+		if (Role != eCoopRole_Host)
+		{
+			return;
+		}
 		NetworkMgr = `XCOMNETMANAGER;
+		if (!bHostHandshakeStarted || Number == 1)
+		{
+			ResetContentState();
+			bHostHandshakeStarted = true;
+		}
+		bVersionMismatch = (OtherVersion != ModVersion());
+		HostPartCount = bVersionMismatch ? 0 : ContentPartCount(ContentList());
 		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Number, Reply);
 		class'XComGameStateNetworkManager'.static.AddCommandParam_String(ModVersion(), Reply);
-		class'XComGameStateNetworkManager'.static.AddCommandParam_String(ContentList(), Reply);
-		NetworkMgr.SendRemoteCommand(CMD_PONG, Reply);
-		bVersionMismatch = (OtherVersion != ModVersion());
-		bContentMismatch = (OtherContent != ContentList());
-		`log("Coop" @ RoleName() $ ": ping" @ Number @ "received (guest version" @ OtherVersion $ ", mine" @ ModVersion() $ "), pong sent", , 'X2TC');
+		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(HostPartCount, Reply);
+		SendCoopCommand(CMD_PONG, Reply, NetworkMgr);
 		if (bVersionMismatch)
 		{
+			`log("Coop" @ RoleName() $ ": ping" @ Number @ "received (guest version" @ OtherVersion $ ", mine" @ ModVersion() $ "), pong sent", , 'X2TC');
 			`log("Coop host: VERSION MISMATCH: the guest runs" @ OtherVersion @ "and this PC" @ ModVersion() $ "; the history will not be sent", , 'X2TC');
-		}
-		else if (bContentMismatch)
-		{
-			`log("Coop host: CONTENT MISMATCH (mods or DLC by name):" @ ContentDifference(ContentList(), OtherContent, "host", "guest") $ "; the history will not be sent", , 'X2TC');
 		}
 		else
 		{
-			`log("Coop host: mods and DLC match the guest's (by name, any order):" @ ContentList(), , 'X2TC');
+			OtherPartCount = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+			`log("Coop" @ RoleName() $ ": ping" @ Number @ "received (guest version" @ OtherVersion $ ", mine" @ ModVersion() $ ", guest parts" @ OtherPartCount $ ", host parts" @ HostPartCount $ "), pong sent", , 'X2TC');
+			InitExpectedContentParts(OtherPartCount);
+			if (!bContentCheckDone && !bWaitingForContent)
+			{
+				bWaitingForContent = true;
+				ContentWaitStartSecond = Seconds;
+			}
+			if (!bHostContentPartsSent)
+			{
+				bHostContentPartsSent = true;
+				SendContentParts(NetworkMgr);
+			}
+			MaybeFinishContentCheck();
 		}
 	}
 	else
@@ -2269,20 +2351,234 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 					`log("Coop guest: VERSION MISMATCH: the host runs" @ OtherVersion @ "and this PC" @ ModVersion() $ "; not joining", , 'X2TC');
 					ShowGuestMessage("CO-OP: VERSION MISMATCH", "This PC runs Fireteam" @ ModVersion() @ "and the host runs" @ OtherVersion $ ". Install the same build on both and join again.");
 				}
-				else if (OtherContent != ContentList())
-				{
-					// The same mods and DLC are needed (by name; order doesn't matter).
-					bContentMismatch = true;
-					`log("Coop guest: CONTENT MISMATCH (mods or DLC by name):" @ ContentDifference(OtherContent, ContentList(), "host", "guest") $ "; not joining", , 'X2TC');
-					ShowGuestMessage("CO-OP: DIFFERENT MODS OR DLC", "Both games need the same mods and DLC (the order doesn't matter). " $ ContentDifference(OtherContent, ContentList(), "Host", "This PC") $ ".");
-				}
 				else
 				{
-					`log("Coop guest: mods and DLC match the host's (by name, any order)", , 'X2TC');
-					RequestHistory();
+					OtherPartCount = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+					InitExpectedContentParts(OtherPartCount);
+					if (!bContentCheckDone && !bWaitingForContent)
+					{
+						bWaitingForContent = true;
+						ContentWaitStartSecond = Seconds;
+					}
+					if (!bGuestContentPartsSent)
+					{
+						bGuestContentPartsSent = true;
+						SendContentParts(`XCOMNETMANAGER);
+					}
+					MaybeFinishContentCheck();
 				}
 			}
 		}
+	}
+}
+
+function ResetContentState()
+{
+	bVersionMismatch = false;
+	bContentMismatch = false;
+	bHostHandshakeStarted = false;
+	bHostContentPartsSent = false;
+	bGuestContentPartsSent = false;
+	bWaitingForContent = false;
+	bContentCheckDone = false;
+	bPendingHistoryRequest = false;
+	ContentWaitStartSecond = 0;
+	ExpectedOtherParts = 0;
+	OtherContentParts.Length = 0;
+	OtherContentPartSeen.Length = 0;
+}
+
+static function int ContentPartCount(string FullList)
+{
+	local int LenList;
+
+	LenList = Len(FullList);
+	if (LenList <= 0)
+	{
+		return 1;
+	}
+	return (LenList + CONTENT_PART_CHARS - 1) / CONTENT_PART_CHARS;
+}
+
+function InitExpectedContentParts(int TotalParts)
+{
+	local int OldLen, i;
+
+	if (TotalParts <= 0 || TotalParts > 200)
+	{
+		return;
+	}
+	if (ExpectedOtherParts == TotalParts && OtherContentParts.Length == TotalParts)
+	{
+		return;
+	}
+	OldLen = OtherContentParts.Length;
+	ExpectedOtherParts = TotalParts;
+	OtherContentParts.Length = TotalParts;
+	OtherContentPartSeen.Length = TotalParts;
+	for (i = OldLen; i < TotalParts; i++)
+	{
+		OtherContentPartSeen[i] = 0;
+	}
+}
+
+function bool SendContentParts(XComGameStateNetworkManager NetworkMgr)
+{
+	local string LocalList, PartText;
+	local int i, TotalParts;
+	local array<byte> Params;
+
+	LocalList = ContentList();
+	TotalParts = ContentPartCount(LocalList);
+	for (i = 0; i < TotalParts; i++)
+	{
+		PartText = Mid(LocalList, i * CONTENT_PART_CHARS, CONTENT_PART_CHARS);
+		Params.Length = 0;
+		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(i, Params);
+		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(TotalParts, Params);
+		class'XComGameStateNetworkManager'.static.AddCommandParam_String(PartText, Params);
+		if (!SendCoopCommand(CMD_CONTENT_PART, Params, NetworkMgr))
+		{
+			`log("Coop" @ RoleName() $ ": failed to send content part" @ (i + 1) @ "of" @ TotalParts, , 'X2TC');
+			return false;
+		}
+	}
+	`log("Coop" @ RoleName() $ ": sent" @ TotalParts @ "content part(s) (" $ Len(LocalList) @ "chars)", , 'X2TC');
+	return true;
+}
+
+function ReceiveContentPart(array<byte> RawParams)
+{
+	local array<byte> Params;
+	local int PartIndex, TotalParts;
+	local string PartText;
+
+	if (Role == eCoopRole_None || bVersionMismatch || bContentCheckDone)
+	{
+		return;
+	}
+	Params = RawParams;
+	PartIndex = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+	TotalParts = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+	PartText = class'XComGameStateNetworkManager'.static.GetCommandParam_String(Params);
+	if (TotalParts <= 0 || TotalParts > 200 || PartIndex < 0 || PartIndex >= TotalParts)
+	{
+		`log("Coop" @ RoleName() $ ": ignored invalid content part" @ PartIndex @ "of" @ TotalParts, , 'X2TC');
+		return;
+	}
+	if (ExpectedOtherParts == 0)
+	{
+		InitExpectedContentParts(TotalParts);
+	}
+	else if (TotalParts != ExpectedOtherParts)
+	{
+		`log("Coop" @ RoleName() $ ": ignored content part" @ PartIndex @ "with total" @ TotalParts @ "(expected" @ ExpectedOtherParts $ ")", , 'X2TC');
+		return;
+	}
+	OtherContentParts[PartIndex] = PartText;
+	OtherContentPartSeen[PartIndex] = 1;
+	if (class'X2TC_CoopFixes'.static.Verbose())
+	{
+		`log("Coop" @ RoleName() $ ": received content part" @ (PartIndex + 1) @ "of" @ TotalParts @ "(" $ Len(PartText) @ "chars)", , 'X2TC');
+	}
+	MaybeFinishContentCheck();
+}
+
+function int ReceivedContentPartsCount()
+{
+	local int i, Count;
+
+	for (i = 0; i < OtherContentPartSeen.Length; i++)
+	{
+		if (OtherContentPartSeen[i] != 0)
+		{
+			Count++;
+		}
+	}
+	return Count;
+}
+
+function MaybeFinishContentCheck()
+{
+	local string LocalList, OtherContent, FullDiff, DialogDiff;
+
+	if (bVersionMismatch || bContentCheckDone || ExpectedOtherParts <= 0)
+	{
+		return;
+	}
+	if (Role == eCoopRole_Guest && !bPongReceived)
+	{
+		return;
+	}
+	if (Role == eCoopRole_Host && !bHostHandshakeStarted)
+	{
+		return;
+	}
+	if (ReceivedContentPartsCount() < ExpectedOtherParts)
+	{
+		return;
+	}
+
+	bWaitingForContent = false;
+	bContentCheckDone = true;
+	LocalList = ContentList();
+	OtherContent = JoinStrings(OtherContentParts, "");
+	bContentMismatch = (OtherContent != LocalList);
+
+	if (Role == eCoopRole_Host)
+	{
+		if (bContentMismatch)
+		{
+			FullDiff = ContentDifference(LocalList, OtherContent, "host", "guest");
+			`log("Coop host: CONTENT MISMATCH (mods or DLC by name):" @ FullDiff $ "; the history will not be sent", , 'X2TC');
+			bPendingHistoryRequest = false;
+		}
+		else
+		{
+			`log("Coop host: mods and DLC match the guest's (by name, any order," @ ExpectedOtherParts @ "part(s)," @ Len(LocalList) @ "chars):" @ LocalList, , 'X2TC');
+			if (bPendingHistoryRequest)
+			{
+				bPendingHistoryRequest = false;
+				SendHistoryToGuest();
+			}
+		}
+	}
+	else if (Role == eCoopRole_Guest)
+	{
+		if (bContentMismatch)
+		{
+			FullDiff = ContentDifference(OtherContent, LocalList, "host", "guest");
+			DialogDiff = ContentDifference(OtherContent, LocalList, "Host", "This PC", CONTENT_DIFF_DIALOG_MAX);
+			`log("Coop guest: CONTENT MISMATCH (mods or DLC by name):" @ FullDiff $ "; not joining", , 'X2TC');
+			ShowGuestMessage("CO-OP: DIFFERENT MODS OR DLC", "Both games need the same mods and DLC (the order doesn't matter). " $ DialogDiff $ ".");
+		}
+		else
+		{
+			`log("Coop guest: mods and DLC match the host's (by name, any order," @ ExpectedOtherParts @ "part(s)," @ Len(LocalList) @ "chars)", , 'X2TC');
+			RequestHistory();
+		}
+	}
+}
+
+function OnContentCheckTimeout()
+{
+	local int ReceivedCount;
+
+	bWaitingForContent = false;
+	bContentMismatch = true;
+	bPendingHistoryRequest = false;
+	ReceivedCount = ReceivedContentPartsCount();
+	if (Role == eCoopRole_Guest)
+	{
+		`log("Coop guest: CONTENT TIMEOUT: received" @ ReceivedCount @ "of" @ ExpectedOtherParts @ "content parts after" @ CONTENT_TIMEOUT_SECONDS $ "s; not joining", , 'X2TC');
+		CancelGuestConnect("mod check timed out");
+		ShowGuestMessage("CO-OP: MOD CHECK TIMED OUT", "Only" @ ReceivedCount @ "of" @ ExpectedOtherParts @ "mod-list parts arrived from the host within" @ CONTENT_TIMEOUT_SECONDS @ "seconds. Check the connection and join again.");
+	}
+	else if (Role == eCoopRole_Host)
+	{
+		`log("Coop host: CONTENT TIMEOUT: received" @ ReceivedCount @ "of" @ ExpectedOtherParts @ "content parts after" @ CONTENT_TIMEOUT_SECONDS $ "s; the history will not be sent", , 'X2TC');
+		class'X2TC_CoopStatus'.static.Show("partner mod check timed out", true);
+		ShowGuestMessage("CO-OP: MOD CHECK TIMED OUT", "Only" @ ReceivedCount @ "of" @ ExpectedOtherParts @ "mod-list parts arrived from the partner within" @ CONTENT_TIMEOUT_SECONDS @ "seconds. The mission history was not sent.");
 	}
 }
 
@@ -2329,10 +2625,16 @@ static function SortStrings(out array<string> Items)
 
 static function string JoinStrings(array<string> Items, string Separator)
 {
-	local string Text;
-	local int i;
+	return JoinStringsLimit(Items, Separator, Items.Length);
+}
 
-	for (i = 0; i < Items.Length; i++)
+static function string JoinStringsLimit(array<string> Items, string Separator, int Limit)
+{
+	local string Text;
+	local int i, EndIdx;
+
+	EndIdx = Min(Items.Length, Limit);
+	for (i = 0; i < EndIdx; i++)
 	{
 		if (i > 0)
 		{
@@ -2344,11 +2646,12 @@ static function string JoinStrings(array<string> Items, string Separator)
 }
 
 // What one list has and the other doesn't, e.g. "Host only: mod:X; This PC only:
-// dlc:Y" (names of mods and DLC, not personal data).
-static function string ContentDifference(string ListA, string ListB, string NameA, string NameB)
+// dlc:Y" (names of mods and DLC, not personal data). When MaxItems > 0, caps total
+// items shown across both sides at MaxItems and appends ", and N more".
+static function string ContentDifference(string ListA, string ListB, string NameA, string NameB, optional int MaxItems)
 {
 	local array<string> A, B, OnlyA, OnlyB;
-	local int i;
+	local int i, CapA, CapB;
 	local string Text;
 
 	ParseStringIntoArray(ListA, A, ",", true);
@@ -2367,9 +2670,35 @@ static function string ContentDifference(string ListA, string ListB, string Name
 			OnlyB.AddItem(B[i]);
 		}
 	}
+	if (MaxItems > 0 && OnlyA.Length + OnlyB.Length > MaxItems)
+	{
+		if (OnlyA.Length > 0 && OnlyB.Length > 0)
+		{
+			CapB = Min(OnlyB.Length, MaxItems / 2);
+			CapA = Min(OnlyA.Length, MaxItems - CapB);
+			if (CapA + CapB < MaxItems)
+			{
+				CapB = Min(OnlyB.Length, MaxItems - CapA);
+			}
+		}
+		else
+		{
+			CapA = Min(OnlyA.Length, MaxItems);
+			CapB = Min(OnlyB.Length, MaxItems);
+		}
+	}
+	else
+	{
+		CapA = OnlyA.Length;
+		CapB = OnlyB.Length;
+	}
 	if (OnlyA.Length > 0)
 	{
-		Text = NameA @ "only:" @ JoinStrings(OnlyA, ", ");
+		Text = NameA @ "only:" @ JoinStringsLimit(OnlyA, ", ", CapA);
+		if (CapA < OnlyA.Length)
+		{
+			Text $= ", and" @ (OnlyA.Length - CapA) @ "more";
+		}
 	}
 	if (OnlyB.Length > 0)
 	{
@@ -2377,7 +2706,11 @@ static function string ContentDifference(string ListA, string ListB, string Name
 		{
 			Text $= "; ";
 		}
-		Text $= NameB @ "only:" @ JoinStrings(OnlyB, ", ");
+		Text $= NameB @ "only:" @ JoinStringsLimit(OnlyB, ", ", CapB);
+		if (CapB < OnlyB.Length)
+		{
+			Text $= ", and" @ (OnlyB.Length - CapB) @ "more";
+		}
 	}
 	if (Text == "")
 	{
@@ -2477,7 +2810,7 @@ function OnGuestMissionEnd(int Frame)
 	NoParams.Length = 0;
 	if (`XCOMNETMANAGER.Connections.Length > 0)
 	{
-		`XCOMNETMANAGER.SendRemoteCommand(CMD_MISSION_END_SHOWN, NoParams);
+		SendCoopCommand(CMD_MISSION_END_SHOWN, NoParams);
 	}
 	ShowGuestLeaveDialog("CO-OP: MISSION OVER", MissionResultText() $ ". Returning to main menu.");
 }
@@ -2493,7 +2826,7 @@ function RequestHistory()
 	}
 	bHistoryRequested = true;
 	NoParams.Length = 0; // assigned before use, as stock code does (X2TacticalMPGameRuleset.uc L343)
-	`XCOMNETMANAGER.SendRemoteCommand(CMD_REQUEST_HISTORY, NoParams);
+	SendCoopCommand(CMD_REQUEST_HISTORY, NoParams);
 	`log("Coop guest: history requested", , 'X2TC');
 	class'X2TC_CoopStatus'.static.Show("connected; receiving the mission...");
 }
@@ -2513,6 +2846,12 @@ function SendHistoryToGuest()
 	if (bVersionMismatch || bContentMismatch)
 	{
 		`log("Coop host: history request refused: version or content mismatch (see the ping line)", , 'X2TC');
+		return;
+	}
+	if (!bContentCheckDone)
+	{
+		bPendingHistoryRequest = true;
+		`log("Coop host: history request waiting for guest content parts (" $ ReceivedContentPartsCount() $ "/" $ ExpectedOtherParts $ ")", , 'X2TC');
 		return;
 	}
 
@@ -2822,7 +3161,7 @@ function OnFollowerStarted(int StartFrame)
 	local array<byte> Params;
 
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(StartFrame, Params);
-	`XCOMNETMANAGER.SendRemoteCommand(CMD_FOLLOWING, Params);
+	SendCoopCommand(CMD_FOLLOWING, Params);
 	`log("Coop guest: follow mode on (replay from frame" @ StartFrame $ "), told the host", , 'X2TC');
 }
 
@@ -2851,7 +3190,7 @@ function OnReceivePartialHistory(XComGameStateHistory InHistory, X2EventManager 
 	GetNarrSync().ApplyLines();
 	LogInterruptFrames("guest, as received", Max(PreviousFrames, 0), Frames - 1, 0);
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Frames, Params);
-	`XCOMNETMANAGER.SendRemoteCommand(CMD_HISTORY_RECEIVED, Params);
+	SendCoopCommand(CMD_HISTORY_RECEIVED, Params);
 
 	// The host's own soldier acted in these frames: show FRIENDLY ACTION.
 	if (PreviousFrames > 0 && HasHostSoldierAction(PreviousFrames, Frames - 1))
@@ -3016,7 +3355,7 @@ function HostMaybeSendPartial(XComGameStateNetworkManager NetworkMgr)
 	PartialSentFrames = Frames;
 	// The update's timing, right behind it (logging only).
 	GetLag().HostSent(PartialSends, Frames, Bytes - BytesBefore, StartMs, CurrentTurnTeam() != eTeam_XCom, InfoParams);
-	NetworkMgr.SendRemoteCommand(class'X2TC_CoopLagLog'.const.CMD_UPDATE_INFO, InfoParams);
+	SendCoopCommand(class'X2TC_CoopLagLog'.const.CMD_UPDATE_INFO, InfoParams, NetworkMgr);
 	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host: partial history" @ PartialSends @ "sent, frames" @ LastSentFrames @ "->" @ Frames @ "(+" $ (Frames - LastSentFrames) $ "), during" @ CurrentTurnText() $ ", queued bytes=" $ (Bytes - BytesBefore) @ "in" @ (Bunches - BunchesBefore) @ "bunches, data types=" $ QueuedTypes(NetworkMgr, BunchesBefore), , 'X2TC');
 	LogInterruptFrames("host, as sent", LastSentFrames, Frames - 1, 0);
 	LastSentFrames = Frames;
@@ -3395,8 +3734,7 @@ function HostPartnerGone()
 		`log("Coop host: the partner can rejoin; a rejoin will get the whole mission again", , 'X2TC');
 	}
 	bGuestReady = false;
-	bVersionMismatch = false;
-	bContentMismatch = false;
+	ResetContentState();
 }
 
 // Both: log a gap between polls longer than HITCH_SECONDS (a freeze or a long
@@ -3469,7 +3807,12 @@ function SendGuestMove(int UnitID, array<TTile> Tiles, int FramesNow)
 
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(UnitID, Params);
 	AddTileParams(Tiles, Params);
-	`XCOMNETMANAGER.SendRemoteCommand(CMD_GUEST_MOVE, Params);
+	if (!SendCoopCommand(CMD_GUEST_MOVE, Params))
+	{
+		ClearMovingMark(UnitID);
+		class'X2TC_CoopStatus'.static.Show("move too large to send", true);
+		return;
+	}
 	ClearReadySent();
 	LastOwnActionUnitID = UnitID;
 	LastOwnActionTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
@@ -3896,7 +4239,7 @@ function SendHackChoice(int Option)
 	local array<byte> Params;
 
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(Option, Params);
-	`XCOMNETMANAGER.SendRemoteCommand(CMD_HACK_CHOICE, Params);
+	SendCoopCommand(CMD_HACK_CHOICE, Params);
 	`log("Coop hack (guest): sent" @ HackOptionText(Option) @ "to the host (frames=" $ `XCOMHISTORY.GetNumGameStates() $ ")", , 'X2TC');
 }
 
@@ -4023,7 +4366,11 @@ function SendGuestAbility(XComGameStateContext_Ability AbilityContext, int Frame
 		PathTiles = AbilityContext.InputContext.MovementPaths[0].MovementTiles;
 	}
 	AddTileParams(PathTiles, Params);
-	`XCOMNETMANAGER.SendRemoteCommand(CMD_GUEST_ABILITY, Params);
+	if (!SendCoopCommand(CMD_GUEST_ABILITY, Params))
+	{
+		class'X2TC_CoopStatus'.static.Show("ability too large to send", true);
+		return;
+	}
 	ClearReadySent();
 	LastOwnActionUnitID = AbilityContext.InputContext.SourceObject.ObjectID;
 	LastOwnActionTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
@@ -4494,7 +4841,13 @@ function SendMoveResult(bool bApplied, string Detail)
 
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(bApplied ? 1 : 0, Params);
 	class'XComGameStateNetworkManager'.static.AddCommandParam_String(Detail, Params);
-	`XCOMNETMANAGER.SendRemoteCommand(CMD_MOVE_RESULT, Params);
+	if (!SendCoopCommand(CMD_MOVE_RESULT, Params))
+	{
+		Params.Length = 0;
+		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(bApplied ? 1 : 0, Params);
+		class'XComGameStateNetworkManager'.static.AddCommandParam_String(bApplied ? "applied" : "refused (see host log)", Params);
+		SendCoopCommand(CMD_MOVE_RESULT, Params);
+	}
 }
 
 // The team whose turn it is on this machine, or eTeam_None.
@@ -4639,7 +4992,7 @@ function ResetSession()
 	PartialSends = 0;
 	// Steam (DestroySteamGame runs before this where a session existed).
 	RestoreStockInviteHandler("session reset");
-	bContentMismatch = false;
+	ResetContentState();
 	bSteamSession = false;
 	bSteamGameCreated = false;
 	bSteamInviteArmed = false;

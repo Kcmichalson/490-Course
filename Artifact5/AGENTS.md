@@ -102,7 +102,7 @@ These come from what happened to the 2016 Tactical Co-Op mod (see LOG.md).
   for both, over every changed class before handing over a build.
 
 ## Workflow rules
-- Treat AGENTS.md, CLAUDE.md, .claude/, .agents/, and .codex/ as read-only;
+- Treat AGENTS.md, CLAUDE.md, .claude/, .agents/, .codex/, and tools/ as read-only;
   never edit them. In LOG.md, note which agent (Claude, Antigravity, Codex, etc)
   ran the session
 - Work one milestone at a time, in SPEC.md order. The mod must build and
@@ -129,6 +129,20 @@ These come from what happened to the 2016 Tactical Co-Op mod (see LOG.md).
   a check
 - If a permission rule denies an action, stop and tell me. Don't reach the
   same result another way (Python, a different command, another tool)
-- Every tool call is logged to tool-log/ by a hook; don't edit or disable
-  it. After every sub-step, confirm each call you made appears there
-  (denied file paths leave no line; see tool-log/README.md)
+- Tool-logging and harness guardrails:
+  - **Claude Code** (`.claude/settings.json`) and **Antigravity**
+    (`.agents/hooks.json` + `tools/guard-antigravity.py`) both enforce the
+    command, read, and write limits and log allowed calls to `tool-log/`.
+    Every tool call is logged by the hook; don't edit or disable it. After
+    every sub-step, confirm each allowed call you made appears in `tool-log/`
+    (calls blocked by a permission rule or `PreToolUse` guard leave no line;
+    see `tool-log/README.md`).
+  - **Codex Desktop on Windows** (`.codex/config.toml` +
+    `.codex/rules/default.rules`) enforces `workspace-write` outside
+    `Artifact5/` and blocks `git`/`curl`/install commands via `prefix_rule`,
+    but `hooks.json` does not execute in the tested Windows build:
+    `guard-codex.py` and `log-tool-call.py` do not run there, so Codex
+    sessions leave no `tool-log/` entries and rely on model compliance for
+    read limits and in-repo protected files (`AGENTS.md`, `tools/`). Prefer
+    Claude Code or Antigravity when full hook enforcement and `tool-log/`
+    auditing are needed.

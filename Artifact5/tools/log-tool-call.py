@@ -1,15 +1,16 @@
-"""Claude Code hook: append one JSON line per tool event to tool-log/.
+"""Multi-agent hook: append one JSON line per tool event to tool-log/.
 
-Wired in .claude/settings.json for PreToolUse ("requested"), PostToolUse
-("ok"), PostToolUseFailure ("failed"), and PermissionDenied ("denied", auto
-mode only). A "requested" line with no later line for the same tool_use_id
-means the call never ran (denied in a permission dialog or blocked).
+Wired in .claude/settings.json, .agents/hooks.json, and .codex/hooks.json
+for PreToolUse ("requested"), PostToolUse ("ok"), PostToolUseFailure
+("failed"), PermissionDenied ("denied", auto mode only), and SessionStart
+("session_start"). A "requested" line with no later line for the same
+tool_use_id means the call never ran (denied in a permission dialog or
+blocked).
 
 Reads the hook's JSON on stdin. Writes tool-log/YYYY-MM-DD.jsonl (local
-date). A SessionStart hook writes a "session_start" line at the start of
-each session. Never logs file contents
-(Write/Edit bodies) or tool output. Truncates every field to 500
-characters. Standard library only. Always exits 0, so it never blocks a call.
+date). Never logs file contents (Write/Edit bodies) or tool output.
+Truncates every field to 500 characters. Standard library only. Always
+exits 0, so it never blocks a call.
 """
 
 import json
@@ -28,8 +29,15 @@ STATUS = {
 FILE_TOOLS = {"Read", "Write", "Edit", "NotebookEdit"}
 # Input keys that carry file contents or edit bodies: never logged.
 CONTENT_KEYS = {
-    "content", "old_string", "new_string", "new_source", "edits", "widget_code",
-    "patch", "CodeContent", "ReplacementContent",
+    "content",
+    "old_string",
+    "new_string",
+    "new_source",
+    "edits",
+    "widget_code",
+    "patch",
+    "CodeContent",
+    "ReplacementContent",
 }
 
 
@@ -44,9 +52,17 @@ def summarize(tool, tool_input):
     if tool in ("Bash", "PowerShell"):
         return {"command": cut(tool_input.get("command", ""))}
     if tool == "run_command":
-        return {"command": cut(tool_input.get("CommandLine", ""))}
+        return {"command": cut(tool_input.get("CommandLine") or tool_input.get("command") or "")}
     if tool in FILE_TOOLS or tool in ("read_file", "write_file", "edit_file"):
-        return {"path": cut(tool_input.get("file_path") or tool_input.get("path") or tool_input.get("notebook_path") or "")}
+        return {
+            "path": cut(
+                tool_input.get("file_path")
+                or tool_input.get("path")
+                or tool_input.get("Path")
+                or tool_input.get("notebook_path")
+                or ""
+            )
+        }
     return {k: cut(v) for k, v in tool_input.items() if k not in CONTENT_KEYS}
 
 
@@ -66,16 +82,26 @@ def main():
     root = root_override or os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
     log_dir = os.path.join(root, "tool-log")
     os.makedirs(log_dir, exist_ok=True)
+
+    tool_call = data.get("toolCall") if isinstance(data.get("toolCall"), dict) else {}
     event = data.get("hook_event_name") or data.get("hookEventName") or ""
-    tool = data.get("tool_name") or data.get("toolName") or ""
-    tool_input = data.get("tool_input") or data.get("toolInput") or {}
+    tool = data.get("tool_name") or data.get("toolName") or tool_call.get("name") or ""
+    tool_input = data.get("tool_input") or data.get("toolInput") or tool_call.get("args") or {}
+    if not isinstance(tool_input, dict):
+        tool_input = {}
     line = {
         "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
         "agent": agent,
         "status": STATUS.get(event, event),
         "tool": tool,
-        "tool_use_id": data.get("tool_use_id") or data.get("toolUseId") or "",
-        "session_id": data.get("session_id") or data.get("sessionId") or "",
+        "tool_use_id": data.get("tool_use_id") or data.get("toolUseId") or tool_call.get("id") or "",
+        "session_id": (
+            data.get("session_id")
+            or data.get("sessionId")
+            or data.get("conversationId")
+            or data.get("rootConversationId")
+            or ""
+        ),
         "input": summarize(tool, tool_input),
     }
     if event == "PostToolUseFailure":

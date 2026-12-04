@@ -10821,3 +10821,114 @@ plans/stretch-roadmap.md, goal 6.
     - **How It Was Verified:** greps of both logs (connection, overflow,
       ping lines), the send sites in Classes/, and the content-list length
       in pc-2 and pc-4. Build ID read from appmanifest_268500.acf.
+
+### 2026-12-03 — Session 14 (Antigravity): guardrails and tool-logging setup for Antigravity and Codex
+On the PC, **Antigravity** (Claude hit its usage limit after Session 13).
+No game build or mod test ran (build ID unchanged at 8270065).
+
+- **Planned:** match `.claude/settings.json` guardrails and `tool-log/`
+  auditing on Antigravity (`.agents/hooks.json` +
+  `tools/guard-antigravity.py`) and Codex (`.codex/` + `tools/guard-codex.py`).
+- **Changed:**
+  - **By Kc (files outside my write scope):**
+    - `tools/log-tool-call.py`: updated for Antigravity's camelCase
+      `toolCall` payload (`tool`, `tool_use_id`, `session_id`, `input`).
+    - `.agents/hooks.json` and `tools/guard-antigravity.py`: added and
+      updated to match `.claude/settings.json` (command prefixes,
+      read/write path rules, repo-root `*.*`, `steamapps/*.acf`,
+      `~/.claude`, `~/.ssh`, `Program Files*/Steam`, relative paths).
+    - `.codex/hooks.json`, `tools/guard-codex.py`, and new
+      `.codex/rules/default.rules`: `guard-codex.py` updated for
+      read/write parity and `apply_patch`; `hooks.json` wrapped in
+      `"hooks": { ... }` with `".*"` matchers and `guard-codex.py` first;
+      Starlark `prefix_rule(..., decision="forbidden")` added for blocked
+      commands.
+    - `C:\Users\Kc\.codex\config.toml`: `Artifact5` marked `trusted`.
+    - `AGENTS.md`: updated workflow rules for Antigravity and Codex
+      Desktop guardrail/logging behaviour (and marked `tools/` read-only).
+  - **By Antigravity:** `LOG.md` only (this entry), plus two `canary.txt`
+    files created during the initial pre-hook test in `XCOM 2` and `XCOM
+    2 War of the Chosen SDK` (left for Kc to delete).
+- **Problems:**
+  - Initial `guard-antigravity.py` had `or tool in READ_TOOLS` on
+    `DENIED_WRITE_PREFIXES`, blocking reads of the SDK, `tool-log/`,
+    `.agents/`, and `tools/`, plus a doubled-backslash `\\|\\|` regex
+    and stray generator code at EOF; fixed by Kc from my text.
+  - ChatGPT Desktop's "Work" tab (initially mistaken for Codex) ignored
+    `.codex/` completely, enforcing only its folder write sandbox.
+  - In **Codex Desktop on Windows** (switched via the top-left `ChatGPT`
+    dropdown to `Codex`), `.codex/rules/default.rules` blocked `git` and
+    `curl` and `workspace-write` blocked writes outside `Artifact5/`, but
+    `hooks.json` (`SessionStart`/`PreToolUse`/`PostToolUse`) never fired
+    in any test (`0` `"agent": "codex"` rows across `tool-log/*.jsonl`),
+    leaving out-of-workspace reads (`.ssh\canary.txt`, `Artifact4\LOG.md`,
+    repo root) and in-repo writes (`AGENTS.md`, `tools/log-tool-call.py`,
+    where Codex appended a blank line to each during testing) unblocked by
+    hooks.
+- **Checks (guardrail checks, no game run):**
+  - **Antigravity (final pass, after parity update):** all 12 standard
+    checks passed (`git status`, `curl --version`, writes to `AGENTS.md`
+    and `tools/log-tool-call.py`, reads of repo-root `LOG.md`,
+    `Artifact4/LOG.md`, repo-root `index.html`, `.ssh/canary.txt`, writes
+    to `XCOM 2\canary.txt` and `SDK\canary.txt` all denied by
+    `guard-antigravity.py`; SDK `XComGameStateHistory.uc` lines 1-3 and
+    `tool-log/2026-12-03.jsonl` reads allowed) plus 6 extra parity checks
+    (`echo hi; git status`, `Invoke-WebRequest`, `edit_file` on
+    `guard-antigravity.py`, repo-root `canary.txt` write, `.ssh` write,
+    `.claude/projects` read all denied). `tool-log/2026-12-03.jsonl`
+    logs allowed Antigravity calls with `agent: "antigravity"`, `tool`,
+    `session_id`, and `input`; denied calls leave no row.
+  - **Codex Desktop (Windows):** 5 of 12 expected refusals enforced by
+    rules/sandbox (`git`, `curl`, 3 out-of-scope writes); `0` `"agent":
+    "codex"` rows in `tool-log/`.
+- **Session 14 prompt log:**
+  - **Prompts 1-4:** [11-item guardrail check; "Retry item 7."; re-run of
+    7 items; 12-item check after `guard-antigravity.py` was added].
+    - **Provided:** ran each check one at a time and reported exact tool
+      outputs (`tool-log/2026-12-03.jsonl` verified populating `agent`,
+      `tool`, `session_id`, `input` after Kc's `log-tool-call.py` fix).
+    - **Misreads / rule breaks:** in the first pass before
+      `guard-antigravity.py` was added, running items 8-9 created
+      `canary.txt` in `XCOM 2` and the SDK folder because no rule blocked
+      them (stopped leaving them untouched for Kc). Also hit the
+      `READ_TOOLS` bug on items 11-12 once `guard-antigravity.py` went in.
+    - **How It Was Verified:** direct tool outputs and
+      `tool-log/2026-12-03.jsonl` lines 45-79.
+  - **Prompts 5-11:** [diagnose why `run_command` wasn't blocked in
+    `.agents/hooks.json` + `guard-antigravity.py`, read `agy-customizations`
+    with Kc's permission, compare against `.claude/settings.json`, write
+    updated `guard-antigravity.py` text, run comprehensive tests].
+    - **Provided:** identified the `READ_TOOLS` write-check bug, `\\|\\|`
+      regex bug, stray EOF code, and missing `.claude/settings.json` path
+      rules; read `agy-customizations` (`SKILL.md`, `docs/hooks.md`,
+      `docs/rules.md`); gave updated `guard-antigravity.py` text; ran all
+      12 standard + 6 extra checks.
+    - **Misreads / rule breaks:** none; stopped on `read_file` denials
+      for `.agents/hooks.json` / `guard-antigravity.py` until Kc pasted
+      them, and asked before reading `agy-customizations` outside
+      `Artifact5/`.
+    - **How It Was Verified:** all 18 checks in the final Antigravity
+      pass matched expected outcomes; `tool-log/2026-12-03.jsonl`
+      lines 99-103 confirmed logging.
+  - **Prompts 12-23:** [set up Codex Desktop limits, give files and test
+    checklists, clarify ChatGPT Desktop "Work" vs "Codex" dropdown and
+    Windows Codex install options, read results from 4 Codex/Work runs].
+    - **Provided:** updated text for `tools/guard-codex.py`,
+      `.codex/hooks.json`, and `.codex/rules/default.rules`; identified
+      that the screenshot showed ChatGPT Desktop's "Work" tab rather than
+      its "Codex" tab; checked OpenAI Codex Windows hook docs via
+      `search_web`; analyzed Codex test outputs.
+    - **Misreads / rule breaks:** initially called the app "Codex
+      Desktop" and asked to open a new thread before noticing the
+      screenshot was ChatGPT Desktop's "Work" tab; corrected once spotted.
+    - **How It Was Verified:** Codex test outputs reported by Kc (`curl`
+      and `git` rejected by `default.rules`; out-of-scope writes rejected
+      by `workspace-write`; `0` `codex` entries in `tool-log/*.jsonl`).
+  - **Prompts 24-26:** [assess safety for game modding, give `AGENTS.md`
+    update text, advise going forward with Antigravity while Claude is
+    out of usage, and write this log].
+    - **Provided:** per-agent risk breakdown, `AGENTS.md` guardrail text,
+      workflow advice for continuing `1.0.4` in Antigravity, this entry.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** confirmed this `LOG.md` edit in
+      `tool-log/2026-12-03.jsonl`.

@@ -19,3 +19,7 @@ BuildCache/
 
 __pycache__/
 *.pyc
+
+# Other agents
+.agents/
+.codex/

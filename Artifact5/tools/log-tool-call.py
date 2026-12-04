@@ -27,7 +27,10 @@ STATUS = {
 }
 FILE_TOOLS = {"Read", "Write", "Edit", "NotebookEdit"}
 # Input keys that carry file contents or edit bodies: never logged.
-CONTENT_KEYS = {"content", "old_string", "new_string", "new_source", "edits", "widget_code"}
+CONTENT_KEYS = {
+    "content", "old_string", "new_string", "new_source", "edits", "widget_code",
+    "patch", "CodeContent", "ReplacementContent",
+}
 
 
 def cut(value):
@@ -40,8 +43,10 @@ def summarize(tool, tool_input):
         return {}
     if tool in ("Bash", "PowerShell"):
         return {"command": cut(tool_input.get("command", ""))}
-    if tool in FILE_TOOLS:
-        return {"path": cut(tool_input.get("file_path") or tool_input.get("notebook_path") or "")}
+    if tool == "run_command":
+        return {"command": cut(tool_input.get("CommandLine", ""))}
+    if tool in FILE_TOOLS or tool in ("read_file", "write_file", "edit_file"):
+        return {"path": cut(tool_input.get("file_path") or tool_input.get("path") or tool_input.get("notebook_path") or "")}
     return {k: cut(v) for k, v in tool_input.items() if k not in CONTENT_KEYS}
 
 
@@ -50,18 +55,28 @@ def main():
         data = json.loads(sys.stdin.buffer.read().decode("utf-8") or "{}")
     except ValueError:
         data = {}
-    root = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
+    agent = "claude"
+    root_override = ""
+    args = sys.argv[1:]
+    for i, a in enumerate(args):
+        if a == "--agent" and i + 1 < len(args):
+            agent = args[i + 1]
+        elif a == "--root" and i + 1 < len(args):
+            root_override = args[i + 1]
+    root = root_override or os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
     log_dir = os.path.join(root, "tool-log")
     os.makedirs(log_dir, exist_ok=True)
-    event = data.get("hook_event_name", "")
-    tool = data.get("tool_name", "")
+    event = data.get("hook_event_name") or data.get("hookEventName") or ""
+    tool = data.get("tool_name") or data.get("toolName") or ""
+    tool_input = data.get("tool_input") or data.get("toolInput") or {}
     line = {
         "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+        "agent": agent,
         "status": STATUS.get(event, event),
         "tool": tool,
-        "tool_use_id": data.get("tool_use_id", ""),
-        "session_id": data.get("session_id", ""),
-        "input": summarize(tool, data.get("tool_input")),
+        "tool_use_id": data.get("tool_use_id") or data.get("toolUseId") or "",
+        "session_id": data.get("session_id") or data.get("sessionId") or "",
+        "input": summarize(tool, tool_input),
     }
     if event == "PostToolUseFailure":
         line["error"] = cut(data.get("error", ""))

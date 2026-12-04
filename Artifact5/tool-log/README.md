@@ -1,8 +1,7 @@
 # Tool-call log
 
-Written automatically by a Claude Code hook (`.claude/settings.json` →
-`.claude/hooks/log-tool-call.py`, Python standard library only). Don't edit
-or disable it.
+Written automatically by a hook (`tools/log-tool-call.py`, Python standard library only). Don't edit
+or disable it. Other agents may also write in the same format using the same tool.
 
 - The logs are kept locally on each machine and are not committed
   (`.gitignore` excludes `tool-log/*.jsonl`), because GitHub Pages would
@@ -13,7 +12,7 @@ or disable it.
   one day's file can hold several sessions, told apart by `session_id`.
 - Fields: `ts` (UTC), `status`, `tool`, `tool_use_id`, `session_id`,
   `input`, and `error` (failed), `reason` (denied), or `source`
-  (session_start).
+  (session_start), `agent`.
   - `status` is `session_start`, `requested` (before the call), `ok` (it
     ran), `failed` (it ran and errored), or `denied` (auto mode only). A
     `requested` line with no later line for the same `tool_use_id` means the

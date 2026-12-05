@@ -281,7 +281,12 @@ var ETeam LastTurnTeam;        // host: whose turn it was at the last fast tick
 var int LastHostSkippedUnitID; // host: last guest-owned unit moved off the host's selection
 var bool bEndTurnIconDisabled; // host: we disabled the HUD's End Turn icon
 var string ShownBannerText;    // both: the banner text on screen ("" = none)
-var bool bHostLocked;          // host: input locked while only P2's soldiers can act
+var bool bHostLocked;          // host: only P2's soldiers can act (or viewing P2 read-only)
+var int HostPrevUnitID;        // host: active unit ID at the previous poll (Goal 12 transition skip)
+var bool bHostPrevUnitCouldAct; // host: whether HostPrevUnitID could act at the previous poll
+var string HostInspectionStatus; // host: status text set by Goal 12 inspection ("" = none)
+var string GuestInspectionStatus; // guest: status text set by Goal 12 inspection/ready ("" = none)
+var bool bReadOnlyBordersHidden; // both: true while UpdateReadOnlyInspectionUI hid movement borders
 var float RefusalShownTime;    // guest: when the refusal message went up (0 = none)
 var bool bMissionEnded;        // both: the end-of-battle frame was seen
 var int MissionEndFrame;       // both: its frame
@@ -502,6 +507,7 @@ function bool StartHostServer(bool bSteam)
 	LogNetDiagnostics("host started");
 	class'X2TC_CoopFixes'.static.LogState("HOST");
 	class'X2TC_CoopSPRules'.static.BeginSession();
+	class'X2TC_CoopRulesAbility'.static.GrantToUnitsInPlay();
 	// Backspace on the host goes through the co-op End Turn check.
 	class'X2TC_CoopInput'.static.Install();
 	// Owners remembered from earlier missions of this campaign (X2TC_CoopOwnerMemory).
@@ -1123,6 +1129,10 @@ function HostTurnUI()
 	if (TurnTeam != LastTurnTeam)
 	{
 		LastTurnTeam = TurnTeam;
+		HostPrevUnitID = 0;
+		bHostPrevUnitCouldAct = false;
+		HostInspectionStatus = "";
+		bReadOnlyBordersHidden = false;
 		if (TurnTeam == eTeam_XCom)
 		{
 			class'X2TC_CoopOwnership'.static.LogSquadState("XCOM turn starts");
@@ -1171,13 +1181,17 @@ function bool HostShouldAskBeforeEndTurn()
 	return OwnershipOn() && CurrentTurnTeam() == eTeam_XCom && !bGuestReady && class'X2TC_CoopOwnership'.static.GuestHasActions();
 }
 
-// Host: the game's own "next unit with actions" can select a guest-owned soldier
-// (X2TacticalGameRuleset.ActionsAvailable, L4650-4675); move the selection to the host's
-// own next soldier with actions.
+// Host: let the host select and inspect any soldier (P1 or P2, spent or active),
+// auto-advancing to an actionable P1 soldier only on turn start or when the selected
+// P1 soldier just spent its last action. Never locks into Multiplayer_Inactive so the
+// ability bar remains visible (greyed out and read-only on P2 soldiers).
 function KeepHostSelectionOwn()
 {
 	local XComTacticalController TacticalController;
 	local XComGameState_Unit ActiveUnit, UnitState;
+	local int ActiveID;
+	local bool bCanAct, bIsGuestUnit, bShouldAutoAdvance, bHostHasActions;
+	local string WantedStatus;
 
 	TacticalController = XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	if (TacticalController == none || class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
@@ -1185,47 +1199,256 @@ function KeepHostSelectionOwn()
 		return;
 	}
 	ActiveUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TacticalController.GetActiveUnitStateRef().ObjectID));
-	if (ActiveUnit == none || class'X2TC_CoopOwnership'.static.GetOwner(ActiveUnit) != class'X2TC_CoopOwnership'.const.OWNER_GUEST)
+	ActiveID = ActiveUnit != none ? ActiveUnit.ObjectID : 0;
+	bCanAct = ActiveUnit != none && class'X2TC_CoopOwnership'.static.UnitCanAct(ActiveUnit);
+	bIsGuestUnit = ActiveUnit != none && class'X2TC_CoopOwnership'.static.GetOwner(ActiveUnit) == class'X2TC_CoopOwnership'.const.OWNER_GUEST;
+	bHostHasActions = HostHasActionableUnit();
+
+	bShouldAutoAdvance = false;
+	if (HostPrevUnitID <= 0 && bIsGuestUnit && bHostHasActions)
+	{
+		bShouldAutoAdvance = true; // turn started on a P2 soldier while P1 can act
+	}
+	else if (ActiveID > 0 && ActiveID == HostPrevUnitID && bHostPrevUnitCouldAct && !bCanAct && !bIsGuestUnit && bHostHasActions)
+	{
+		bShouldAutoAdvance = true; // P1 soldier just spent its last action
+	}
+
+	if (bShouldAutoAdvance)
+	{
+		foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', UnitState)
+		{
+			if (((class'X2TC_CoopOwnership'.static.IsOwnableSoldier(UnitState)
+					&& class'X2TC_CoopOwnership'.static.GetOwner(UnitState) == class'X2TC_CoopOwnership'.const.OWNER_HOST)
+					|| class'X2TC_CoopOwnership'.static.IsHostOnlyUnit(UnitState))
+				&& class'X2TC_CoopOwnership'.static.UnitCanAct(UnitState) && TacticalController.Visualizer_SelectUnit(UnitState))
+			{
+				HostPrevUnitID = UnitState.ObjectID;
+				bHostPrevUnitCouldAct = true;
+				if (LastHostSkippedUnitID != ActiveID)
+				{
+					LastHostSkippedUnitID = ActiveID;
+					`log("Coop owners: host selection advanced off unit" @ ActiveID @ "to P1's unit" @ UnitState.ObjectID, , 'X2TC');
+				}
+				ActiveUnit = UnitState;
+				ActiveID = UnitState.ObjectID;
+				bCanAct = true;
+				bIsGuestUnit = false;
+				break;
+			}
+		}
+	}
+
+	HostPrevUnitID = ActiveID;
+	bHostPrevUnitCouldAct = bCanAct;
+
+	if (!bHostHasActions && bIsGuestUnit)
+	{
+		if (!bHostLocked)
+		{
+			bHostLocked = true;
+			`log("Coop owners: host out of actions while viewing P2 unit" @ ActiveID @ "(read-only HUD kept)", , 'X2TC');
+			class'X2TC_CoopOwnership'.static.LogSquadState("host out of actions");
+		}
+		WantedStatus = "Your partner has remaining actions.";
+	}
+	else
 	{
 		if (bHostLocked)
 		{
-			UnlockHost("a P1 soldier is selected");
+			UnlockHost("P1 can act or P1 unit selected");
 		}
-		return;
+		WantedStatus = bIsGuestUnit ? "Viewing partner's soldier (view-only)." : (bGuestReady ? "Partner is ready to end the turn" : "");
 	}
+
+	if (WantedStatus != HostInspectionStatus)
+	{
+		HostInspectionStatus = WantedStatus;
+		class'X2TC_CoopTurnUI'.static.SetStatusText(WantedStatus);
+	}
+}
+
+// True if any P1-owned soldier or host-only unit still has actions this turn.
+static function bool HostHasActionableUnit()
+{
+	local XComGameState_Unit UnitState;
+
 	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', UnitState)
 	{
-		// Or a VIP, civilian or other non-soldier the host controls.
 		if (((class'X2TC_CoopOwnership'.static.IsOwnableSoldier(UnitState)
 				&& class'X2TC_CoopOwnership'.static.GetOwner(UnitState) == class'X2TC_CoopOwnership'.const.OWNER_HOST)
 				|| class'X2TC_CoopOwnership'.static.IsHostOnlyUnit(UnitState))
-			&& class'X2TC_CoopOwnership'.static.UnitCanAct(UnitState) && TacticalController.Visualizer_SelectUnit(UnitState))
+			&& class'X2TC_CoopOwnership'.static.UnitCanAct(UnitState))
 		{
-			if (LastHostSkippedUnitID != ActiveUnit.ObjectID)
-			{
-				LastHostSkippedUnitID = ActiveUnit.ObjectID;
-				`log("Coop owners: host selection moved off P2's unit" @ ActiveUnit.ObjectID @ "to P1's unit" @ UnitState.ObjectID, , 'X2TC');
-			}
-			return;
+			return true;
 		}
 	}
-	// None of the host's soldiers can act and the game selected one of P2's; the host
-	// could then act with it. Lock the host's input the way stock multiplayer locks
-	// the inactive player (XComTacticalInput.uc L1347-1424, Multiplayer_Inactive: the
-	// camera still scrolls) until one of its own soldiers is selected again.
-	if (!bHostLocked)
+	return false;
+}
+
+// True when a co-op session is on XCOM's turn with ownership enabled and the local
+// player currently has a soldier owned by the other player selected (read-only view).
+static function bool IsInspectingOtherSoldier()
+{
+	local X2TC_CoopSession Session;
+	local XComTacticalController TacticalController;
+	local XComGameState_Unit ActiveUnit;
+	local X2TC_CoopReplayMgr Follower;
+	local int OwnerValue;
+
+	Session = FindSession();
+	if (Session == none || !Session.IsActive() || Session.bMissionEnded || !Session.OwnershipOn())
 	{
-		bHostLocked = true;
-		TacticalController.SetInputState('Multiplayer_Inactive');
-		`log("Coop owners: host input locked (only P2's soldiers can act; unit" @ ActiveUnit.ObjectID @ "selected; input state" @ TacticalController.GetInputState() $ ")", , 'X2TC');
-		class'X2TC_CoopOwnership'.static.LogSquadState("host locked");
-		class'X2TC_CoopTurnUI'.static.SetStatusText("Your partner has remaining actions.");
+		return false;
 	}
-	else if (TacticalController.GetInputState() != 'Multiplayer_Inactive')
+	if (Session.Role == eCoopRole_Host && !Session.bGuestFollowing)
 	{
-		// The game set another input state (e.g. after selecting the next unit itself).
-		if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop owners: host input state was" @ TacticalController.GetInputState() $ "; locked again", , 'X2TC');
-		TacticalController.SetInputState('Multiplayer_Inactive');
+		return false;
+	}
+	if (Session.Role == eCoopRole_Guest)
+	{
+		Follower = class'X2TC_CoopReplayMgr'.static.FindFollower();
+		if (Follower == none || !Follower.bInputPhase)
+		{
+			return false;
+		}
+	}
+	if (Session.CurrentTurnTeam() != eTeam_XCom)
+	{
+		return false;
+	}
+	TacticalController = XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	if (TacticalController == none)
+	{
+		return false;
+	}
+	ActiveUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TacticalController.GetActiveUnitStateRef().ObjectID));
+	if (ActiveUnit == none || ActiveUnit.GetTeam() != eTeam_XCom || ActiveUnit.GetMyTemplate() == none || ActiveUnit.GetMyTemplate().bIsCosmetic)
+	{
+		return false;
+	}
+	OwnerValue = class'X2TC_CoopOwnership'.static.GetOwner(ActiveUnit);
+	if (Session.Role == eCoopRole_Host)
+	{
+		return OwnerValue == class'X2TC_CoopOwnership'.const.OWNER_GUEST;
+	}
+	if (Session.Role == eCoopRole_Guest)
+	{
+		return OwnerValue != class'X2TC_CoopOwnership'.const.OWNER_GUEST;
+	}
+	return false;
+}
+
+// Called every frame from X2TC_CoopVisualWatcher.Tick while a co-op session is active.
+// Keeps the other player's unit read-only while letting the player inspect greyed-out
+// abilities and tooltips: hides the movement path, marks ability icons unavailable, and
+// cancels any targeting state if opened.
+static function UpdateReadOnlyInspectionUI()
+{
+	local X2TC_CoopSession Session;
+	local XComTacticalController TacticalController;
+	local XComWorldData WorldData;
+	local XComPresentationLayer Pres;
+	local UITacticalHUD HUD;
+	local UITacticalHUD_AbilityContainer AbilityHUD;
+	local int i;
+
+	Session = FindSession();
+	TacticalController = XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	WorldData = class'XComWorldData'.static.GetWorldData();
+	Pres = `PRES;
+
+	if (!IsInspectingOtherSoldier())
+	{
+		if (Session != none && Session.bReadOnlyBordersHidden)
+		{
+			Session.bReadOnlyBordersHidden = false;
+			if (Session.IsActive() && !Session.bMissionEnded && Session.CurrentTurnTeam() == eTeam_XCom
+				&& TacticalController != none && TacticalController.PlayerInput != none
+				&& TacticalController.PlayerInput.IsInState('ActiveUnit_Moving'))
+			{
+				if (WorldData != none && WorldData.Volume != none)
+				{
+					WorldData.Volume.BorderComponent.SetUIHidden(false);
+					WorldData.Volume.BorderComponentDashing.SetUIHidden(false);
+				}
+				if (Pres != none)
+				{
+					if (Pres.GetLevelBorderMgr() != none)
+					{
+						Pres.GetLevelBorderMgr().ShowBorder(true);
+					}
+					if (Pres.GetActionIconMgr() != none)
+					{
+						Pres.GetActionIconMgr().ShowIcons(true);
+					}
+				}
+			}
+		}
+		return;
+	}
+	if (TacticalController != none && TacticalController.m_kPathingPawn != none)
+	{
+		if (!TacticalController.m_kPathingPawn.bHidden)
+		{
+			TacticalController.m_kPathingPawn.SetVisible(false);
+		}
+	}
+	if (WorldData != none && WorldData.Volume != none)
+	{
+		WorldData.Volume.BorderComponent.SetUIHidden(true);
+		WorldData.Volume.BorderComponentDashing.SetUIHidden(true);
+	}
+	if (Pres != none)
+	{
+		if (Pres.GetLevelBorderMgr() != none)
+		{
+			Pres.GetLevelBorderMgr().ShowBorder(false);
+		}
+		if (Pres.GetActionIconMgr() != none)
+		{
+			Pres.GetActionIconMgr().ShowIcons(false);
+		}
+	}
+	if (Session != none)
+	{
+		Session.bReadOnlyBordersHidden = true;
+	}
+	if (Pres == none)
+	{
+		return;
+	}
+	HUD = Pres.GetTacticalHUD();
+	if (HUD == none)
+	{
+		return;
+	}
+	AbilityHUD = HUD.m_kAbilityHUD;
+	if (AbilityHUD == none)
+	{
+		return;
+	}
+	if (AbilityHUD.TargetingMethod != none || HUD.IsMenuRaised())
+	{
+		HUD.CancelTargetingAction();
+	}
+	for (i = 0; i < AbilityHUD.m_arrAbilities.Length; i++)
+	{
+		AbilityHUD.m_arrAbilities[i].AvailableCode = 'AA_NotPlayerTurn';
+	}
+	for (i = 0; i < AbilityHUD.m_arrUIAbilities.Length; i++)
+	{
+		if (AbilityHUD.m_arrUIAbilities[i] != none)
+		{
+			if (AbilityHUD.m_arrUIAbilities[i].IsAvailable)
+			{
+				AbilityHUD.m_arrUIAbilities[i].SetAvailable(false);
+			}
+			if (AbilityHUD.m_arrUIAbilities[i].bIsShiney)
+			{
+				AbilityHUD.m_arrUIAbilities[i].HideShine();
+			}
+		}
 	}
 }
 
@@ -1233,7 +1456,7 @@ function KeepHostSelectionOwn()
 function bool HostOwnsCycleKeys()
 {
 	return Role == eCoopRole_Host && bGuestFollowing && !bMissionEnded && OwnershipOn()
-		&& !bHostLocked && CurrentTurnTeam() == eTeam_XCom;
+		&& CurrentTurnTeam() == eTeam_XCom;
 }
 
 // Host: Tab (Direction 1) and H (-1) cycle only through the host's own soldiers that
@@ -1314,6 +1537,7 @@ function UnlockHost(string Why)
 		TacticalController.SetInputState('ActiveUnit_Moving');
 	}
 	`log("Coop owners: host input unlocked (" $ Why $ "; input state" @ TacticalController.GetInputState() $ ")", , 'X2TC');
+	HostInspectionStatus = "";
 	class'X2TC_CoopTurnUI'.static.SetStatusText("");
 }
 
@@ -1321,6 +1545,8 @@ function UnlockHost(string Why)
 // and show NO SOLDIERS ASSIGNED while the guest has none to control.
 function GuestTurnUI()
 {
+	local string WantedStatus;
+
 	RestoreHackMeterPath(); // 0.9.9: InitiateHack has finished by now
 	// 0.9.10: the check otherwise runs only after a replay step; a result already replayed
 	// when the screen opened waited for the next update (as long as 30 s).
@@ -1333,17 +1559,30 @@ function GuestTurnUI()
 	MaybeHideBanner();
 	UpdateBanner();
 	// The refusal message goes after REFUSAL_SECONDS.
-	if (RefusalShownTime > 0 && class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - RefusalShownTime > REFUSAL_SECONDS)
+	if (RefusalShownTime > 0)
 	{
+		if (class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - RefusalShownTime <= REFUSAL_SECONDS)
+		{
+			return;
+		}
 		RefusalShownTime = 0;
-		if (bReadySent)
-		{
-			class'X2TC_CoopTurnUI'.static.SetStatusText("Waiting for the host to end the turn");
-		}
-		else
-		{
-			class'X2TC_CoopTurnUI'.static.SetStatusText("");
-		}
+	}
+	if (class'X2TC_CoopSession'.static.IsInspectingOtherSoldier())
+	{
+		WantedStatus = "Viewing partner's soldier (view-only).";
+	}
+	else if (bReadySent)
+	{
+		WantedStatus = "Waiting for the host to end the turn";
+	}
+	else
+	{
+		WantedStatus = "";
+	}
+	if (WantedStatus != GuestInspectionStatus)
+	{
+		GuestInspectionStatus = WantedStatus;
+		class'X2TC_CoopTurnUI'.static.SetStatusText(WantedStatus);
 	}
 }
 
@@ -1369,6 +1608,7 @@ function ShowRefusal(string Reason)
 		Text = "Refused by the host:" @ Reason;
 	}
 	RefusalShownTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	GuestInspectionStatus = "";
 	class'X2TC_CoopTurnUI'.static.SetStatusText(Text);
 }
 
@@ -1536,6 +1776,7 @@ function ClearGuestReady(string Why)
 	}
 	bGuestReady = false;
 	`log("Coop turn: the partner's \"ready\" is cleared (" $ Why $ ")", , 'X2TC');
+	HostInspectionStatus = "";
 	class'X2TC_CoopTurnUI'.static.SetStatusText("");
 }
 
@@ -1549,6 +1790,7 @@ function ClearReadySent()
 	}
 	bReadySent = false;
 	`log("Coop turn: guest acted again; no longer ready to end the turn", , 'X2TC');
+	GuestInspectionStatus = "";
 	class'X2TC_CoopTurnUI'.static.SetStatusText("");
 }
 
@@ -1577,6 +1819,7 @@ function GuestEndTurnPressed()
 	SendCoopCommand(CMD_GUEST_READY, NoParams);
 	bReadySent = true;
 	`log("Coop turn: guest is ready to end the turn (told the host)", , 'X2TC');
+	GuestInspectionStatus = "Waiting for the host to end the turn";
 	class'X2TC_CoopTurnUI'.static.SetStatusText("Waiting for the host to end the turn");
 }
 
@@ -1584,6 +1827,7 @@ function GuestEndTurnPressed()
 function OnGuestInputPhase(bool bBegins)
 {
 	bReadySent = false;
+	GuestInspectionStatus = "";
 	class'X2TC_CoopTurnUI'.static.SetStatusText("");
 }
 
@@ -2202,6 +2446,7 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 		{
 			bGuestReady = true;
 			`log("Coop turn: the partner is ready to end the turn (" $ CurrentTurnText() $ ")", , 'X2TC');
+			HostInspectionStatus = "Partner is ready to end the turn";
 			class'X2TC_CoopTurnUI'.static.SetStatusText("Partner is ready to end the turn");
 		}
 		return;
@@ -2893,17 +3138,14 @@ function OnReceiveHistory(XComGameStateHistory InHistory, X2EventManager EventMa
 	ScrubReplayVisuals(0, History.GetNumGameStates() - 1);
 
 	BattleData = XComGameState_BattleData(History.GetSingleGameStateObjectForClass(class'XComGameState_BattleData', true));
-	if (BattleData == none || BattleData.m_strMapCommand == "")
+	if (BattleData == none || (BattleData.MapData.PlotMapName == "" && BattleData.m_strMapCommand == ""))
 	{
-		`log("Coop guest: the history has no battle data or map command; not loading", , 'X2TC');
+		`log("Coop guest: the history has no battle data or map name; not loading", , 'X2TC');
 		return;
 	}
-	// 1.0.1: the map command comes from the host's history and runs as a console command,
-	// so accept only a single "open <map>" command (no "|" to chain another one).
-	// (The game always builds it as "open" @ the plot map, e.g. XComGameState_BattleData.)
-	if (Locs(Left(BattleData.m_strMapCommand, 5)) != "open " || InStr(BattleData.m_strMapCommand, "|") != INDEX_NONE)
+	MapCommand = BuildGuestMapCommand(BattleData);
+	if (MapCommand == "")
 	{
-		`log("Coop guest: the host's map command isn't a plain \"open\" command; not loading:" @ BattleData.m_strMapCommand, , 'X2TC');
 		return;
 	}
 
@@ -2916,11 +3158,44 @@ function OnReceiveHistory(XComGameStateHistory InHistory, X2EventManager EventMa
 
 	bLoadingMission = true;
 	GuestExpectedFrames = History.GetNumGameStates();
-	MapCommand = BattleData.m_strMapCommand $ "?LoadingSave";
+	MapCommand $= "?LoadingSave";
 	`log("Coop guest: history received, frames=" $ History.GetNumGameStates() @ "plot=" $ GetPlotName(History) $ "; opening it in replay mode:" @ MapCommand, , 'X2TC');
 	// The game's own "replay after load" switch (UIDebugChallengeMode.uc L379-382).
 	`ONLINEEVENTMGR.bInitiateReplayAfterLoad = true;
 	PC.ConsoleCommand(MapCommand);
+}
+
+// Builds a safe "open <PlotMapName>?game=XComGame.XComTacticalGame" command from the
+// synced battle data, matching XComTacticalGame.GetSavedGameCommand (L650-653).
+// Multi-part transitions (TransferToNewMission, XComPlayerController.uc L1860-1863)
+// update MapData.PlotMapName without updating m_strMapCommand, and seamless-travel
+// launches store "servertravel ..." in m_strMapCommand (XGStrategy.uc L429).
+static function string BuildGuestMapCommand(XComGameState_BattleData BattleData)
+{
+	local string PlotName, Command;
+
+	PlotName = BattleData.MapData.PlotMapName;
+	if (PlotName != "")
+	{
+		if (InStr(PlotName, " ") != INDEX_NONE || InStr(PlotName, "|") != INDEX_NONE
+			|| InStr(PlotName, "?") != INDEX_NONE || InStr(PlotName, ";") != INDEX_NONE)
+		{
+			`log("Coop guest: the host's PlotMapName isn't a plain map name; not loading:" @ PlotName, , 'X2TC');
+			return "";
+		}
+		Command = "open " $ PlotName $ "?game=XComGame.XComTacticalGame";
+		if (BattleData.m_strMapCommand != "" && !(Locs(BattleData.m_strMapCommand) ~= Locs(Command)))
+		{
+			`log("Coop guest: overriding host m_strMapCommand (" $ BattleData.m_strMapCommand $ ") with PlotMapName (" $ PlotName $ ")", , 'X2TC');
+		}
+		return Command;
+	}
+	if (Locs(Left(BattleData.m_strMapCommand, 5)) != "open " || InStr(BattleData.m_strMapCommand, "|") != INDEX_NONE)
+	{
+		`log("Coop guest: the host's map command isn't a plain \"open\" command; not loading:" @ BattleData.m_strMapCommand, , 'X2TC');
+		return "";
+	}
+	return BattleData.m_strMapCommand;
 }
 
 // Guest: called by X2TC_CoopListener when a tactical screen opens on the
@@ -4981,6 +5256,11 @@ function ResetSession()
 	LastOwnActionUnitID = 0;
 	// Input lock, banner, refusal message and mission end.
 	bHostLocked = false;
+	HostPrevUnitID = 0;
+	bHostPrevUnitCouldAct = false;
+	HostInspectionStatus = "";
+	GuestInspectionStatus = "";
+	bReadOnlyBordersHidden = false;
 	ShownBannerText = "";
 	RefusalShownTime = 0;
 	bMissionEnded = false;

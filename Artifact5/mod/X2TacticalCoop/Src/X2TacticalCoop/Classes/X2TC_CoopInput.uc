@@ -96,6 +96,10 @@ function bool HandleKey(int ControllerId, name Key, EInputEvent EventType, optio
 	// asked first, they go through the co-op check instead; otherwise the game has them.
 	if (Key == 'BackSpace' || Key == 'End')
 	{
+		if (IsPauseOrModalBlocked())
+		{
+			return false;
+		}
 		Session = class'X2TC_CoopSession'.static.FindSession();
 		// Guest: with "Partner may end the turn" on, the same keys end the turn on
 		// the guest too (its END TURN button's path); otherwise they do nothing there.
@@ -137,6 +141,10 @@ function bool HandleKey(int ControllerId, name Key, EInputEvent EventType, optio
 	// own soldiers that can act.
 	if (Key == 'Tab' || Key == PREVIOUS_KEY)
 	{
+		if (IsPauseOrModalBlocked())
+		{
+			return false;
+		}
 		Direction = 1;
 		if (Key == PREVIOUS_KEY || bShiftDown)
 		{
@@ -222,14 +230,24 @@ function bool HandleKey(int ControllerId, name Key, EInputEvent EventType, optio
 	// move mode and ownership); every other left-click passes through.
 	if (Key == 'LeftMouseButton')
 	{
-		return EventType == IE_Released && Follower != none && Follower.SelectUnitUnderCursor();
+		return !IsPauseOrModalBlocked() && EventType == IE_Released && Follower != none && Follower.SelectUnitUnderCursor();
+	}
+
+	// Goal 12: while inspecting the other player's soldier read-only, block move/ability
+	// inputs while letting camera keys, Tab/H, Backspace/End, Escape, and left-click work.
+	if (class'X2TC_CoopSession'.static.IsInspectingOtherSoldier() && !IsPauseOrModalBlocked() && !IsDialogShowing())
+	{
+		if (IsReadOnlyBlockedKey(Key))
+		{
+			return true;
+		}
 	}
 
 	if (EventType != IE_Released || (Key != MOVE_KEY && Key != 'RightMouseButton'))
 	{
 		return false;
 	}
-	if (Follower == none || !Follower.bGuestInputOn)
+	if (IsPauseOrModalBlocked() || Follower == none || !Follower.bGuestInputOn)
 	{
 		return false;
 	}
@@ -294,4 +312,37 @@ function bool IsDialogShowing()
 
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	return PC != none && PC.Pres != none && PC.Pres.UIIsShowingDialog();
+}
+
+// Audit finding 11: true while the pause menu or a modal UI screen holds input focus,
+// so co-op hotkeys pass through instead of acting behind the pause menu.
+function bool IsPauseOrModalBlocked()
+{
+	local XComPlayerController PC;
+	local XComPresentationLayer Pres;
+
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	if (PC == none)
+	{
+		return false;
+	}
+	Pres = XComPresentationLayer(PC.Pres);
+	if (Pres == none)
+	{
+		return false;
+	}
+	return Pres.IsPauseMenuRaised() || (Pres.ScreenStack != none && Pres.ScreenStack.IsInputBlocked);
+}
+
+// Keys that issue moves or activate abilities and must be swallowed while inspecting the
+// other player's soldier read-only.
+function bool IsReadOnlyBlockedKey(name Key)
+{
+	return Key == 'RightMouseButton' || Key == MOVE_KEY || Key == 'Enter' || Key == 'SpaceBar'
+		|| Key == 'One' || Key == 'Two' || Key == 'Three' || Key == 'Four' || Key == 'Five'
+		|| Key == 'Six' || Key == 'Seven' || Key == 'Eight' || Key == 'Nine' || Key == 'Zero'
+		|| Key == 'NumPadZero' || Key == 'NumPadOne' || Key == 'NumPadTwo' || Key == 'NumPadThree'
+		|| Key == 'NumPadFour' || Key == 'NumPadFive' || Key == 'NumPadSix' || Key == 'NumPadSeven'
+		|| Key == 'NumPadEight' || Key == 'NumPadNine'
+		|| Key == 'R' || Key == 'Y' || Key == 'B' || Key == 'X' || Key == 'V' || Key == 'U' || Key == 'P' || Key == 'K';
 }

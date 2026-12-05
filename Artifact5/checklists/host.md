@@ -45,18 +45,11 @@ package again with a new version and resend.
 
 ## Part 2: pre-flight (after the friend's Part A)
 
-1. Save the friend's log as `Artifact5\local\m2-logs\preflight-guest.log`.
-   It holds their PC and user name: it stays in `local\`.
-2. Compare (from the Artifact5 folder):
+*(Obsolete M2 step: `tools/preflight_compare.py` was retired after `0.6.2`; the mod now checks version, mods, and DLC in-session at connect time.)*
 
-   ```
-   python tools\preflight_compare.py local\m2-logs\preflight-host.log local\m2-logs\preflight-guest.log
-   ```
-
-3. It must end with `READY`. Every `DIFFERENT` line is a reason the
-   games may refuse each other: fix it before the session (DLC list,
-   other mods ticked, another game build, `-allowConsole`, an older zip).
-4. Both of you can see each other online in Steam's friends list.
+1. Check both players have the same DLC and mod list enabled in AML.
+2. Confirm no `-allowConsole` or config edits are active.
+3. Both of you can see each other online in Steam's friends list.
 
 ## Part 3: the session
 

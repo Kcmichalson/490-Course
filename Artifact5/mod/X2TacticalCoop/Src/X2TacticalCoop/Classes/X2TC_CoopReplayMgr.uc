@@ -68,6 +68,8 @@ var name LastSeenInputState;
 var float LastAbilityTime; // its WorldInfo.RealTimeSeconds
 var array<name> LoggedTutorialCalls; // tutorial functions already logged once
 var int LastSkipFromUnitID; // the P1 soldier the selection last moved off (retried after new frames)
+var int LastCheckedUnitID;  // Goal 12: last unit checked for transition-only auto-advance
+var bool bLastCheckedCouldAct; // Goal 12: whether LastCheckedUnitID had actions at last check
 var int MissionEndFrameSeen;     // the end-of-battle frame the replay passed (-1 = none)
 var int TargetRefreshes;         // RefreshTargets calls this mission
 var float MissionEndSeenTime;    // its WorldInfo.RealTimeSeconds
@@ -315,6 +317,8 @@ function UpdateGuestInput()
 	{
 		bInputPhase = true;
 		bInTutorial = true;
+		LastCheckedUnitID = 0;
+		bLastCheckedCouldAct = false;
 		if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: XCOM input phase begins (tutorial mode on, ruleset state" @ Rules.GetStateName() $ ", frame" @ CurrentHistoryFrame $ ")", , 'X2TC');
 		TellSessionInputPhase(true);
 		// Check map objects against the host's states (objective hacks); detail the first time.
@@ -518,14 +522,9 @@ function bool SelectUnitUnderCursor()
 		{
 			continue;
 		}
-		if (!GuestMayControl(UnitState))
-		{
-			if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: clicked unit" @ UnitState.ObjectID @ "is P1's; not selected", , 'X2TC');
-			return false;
-		}
 		if (TacticalController.Visualizer_SelectUnit(UnitState))
 		{
-			if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: clicked unit" @ UnitState.ObjectID @ "selected (tile" @ TileText(CursorTile) $ ")", , 'X2TC');
+			if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: clicked unit" @ UnitState.ObjectID @ "(owned=" $ GuestMayControl(UnitState) $ ") selected (tile" @ TileText(CursorTile) $ ")", , 'X2TC');
 			return true;
 		}
 	}
@@ -628,7 +627,7 @@ function KeepPathingVisible(XComTacticalController TacticalController)
 	}
 
 	PathingPawn = TacticalController.m_kPathingPawn;
-	if (PathingPawn == none || !PathingPawn.bHidden)
+	if (PathingPawn == none || !PathingPawn.bHidden || class'X2TC_CoopSession'.static.IsInspectingOtherSoldier())
 	{
 		return;
 	}
@@ -678,7 +677,7 @@ function RefreshPathingIfNeeded(XComTacticalController TacticalController)
 	}
 	LastSeenInputState = InputStateName;
 
-	if (Reason == "" || InputStateName != GUEST_INPUT_STATE)
+	if (Reason == "" || InputStateName != GUEST_INPUT_STATE || class'X2TC_CoopSession'.static.IsInspectingOtherSoldier())
 	{
 		return;
 	}
@@ -708,45 +707,62 @@ function RefreshPathing(XComTacticalController TacticalController, string Reason
 	UnitVisualizer.m_kReachableTilesCache.UpdateTileCacheIfNeeded();
 	UnitVisualizer.m_kReachableTilesCache.GetCacheOriginAndMaxCost(Origin, MaxCost);
 	TacticalController.m_kPathingPawn.SetActive(UnitVisualizer);
-	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: pathing refreshed (" $ Reason $ "): unit" @ UnitState.ObjectID @ "action points=" $ UnitState.NumAllActionPoints() @ "cache origin=" $ TileText(Origin) @ "max cost=" $ MaxCost @ "frame" @ CurrentHistoryFrame, , 'X2TC');
+	// Goal 11d: invalidate replay-stale concealment caches and refresh detection tiles
+	// using public SrcOrig methods (ConcealmentRenderingComponent is private in SrcOrig).
+	TacticalController.m_kPathingPawn.MarkAllConcealmentCachesDirty();
+	TacticalController.m_kPathingPawn.UpdateConcealmentTiles();
+	TacticalController.m_kPathingPawn.UpdateConcealmentTilesVisibility(false);
+	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: pathing refreshed (" $ Reason $ "): unit" @ UnitState.ObjectID @ "action points=" $ UnitState.NumAllActionPoints() @ "cache origin=" $ TileText(Origin) @ "max cost=" $ MaxCost @ "action team=" $ int(`TACTICALRULES.GetUnitActionTeam()) @ "frame" @ CurrentHistoryFrame, , 'X2TC');
 }
 
-// the selection stayed on a soldier with no actions left -- Kc
-// The game's own "select the next unit" runs in the ruleset's UnitActions state, which
-// the guest's ruleset never enters. Move the selection to the next unit with action points.
+// Goal 12: let the guest click and inspect spent P2 soldiers or P1 soldiers as in
+// vanilla. Only auto-advance when the turn begins on a P1 soldier, or when the currently
+// selected guest-controlled soldier just transitioned from able-to-act to unable-to-act.
 function SkipUnitWithoutActions(XComTacticalController TacticalController)
 {
 	local XComGameState_Unit ActiveUnitState, UnitState;
-	local int i;
+	local int ActiveID, i;
+	local bool bCanAct, bGuestControlled, bShouldAdvance;
 
 	if (bBehind || class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
 	{
 		return;
 	}
 	ActiveUnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TacticalController.GetActiveUnitStateRef().ObjectID));
-	// Also move off a P1 soldier (the game may select one by itself).
-	if (ActiveUnitState == none || (class'X2TC_CoopOwnership'.static.UnitCanAct(ActiveUnitState) && GuestMayControl(ActiveUnitState)))
+	ActiveID = ActiveUnitState != none ? ActiveUnitState.ObjectID : 0;
+	bCanAct = ActiveUnitState != none && class'X2TC_CoopOwnership'.static.UnitCanAct(ActiveUnitState);
+	bGuestControlled = ActiveUnitState != none && GuestMayControl(ActiveUnitState);
+
+	bShouldAdvance = false;
+	if (LastCheckedUnitID <= 0 && (!bGuestControlled || !bCanAct))
+	{
+		// Start of XCOM's turn (or just gained input): land on an actionable P2 unit if any.
+		bShouldAdvance = true;
+	}
+	else if (ActiveID > 0 && ActiveID == LastCheckedUnitID && bGuestControlled && bLastCheckedCouldAct && !bCanAct)
+	{
+		// Selected P2 soldier just finished its last action.
+		bShouldAdvance = true;
+	}
+	LastCheckedUnitID = ActiveID;
+	bLastCheckedCouldAct = bCanAct;
+
+	if (!bShouldAdvance)
 	{
 		return;
 	}
-	if (ActiveUnitState.ObjectID == LastSkipFromUnitID && class'X2TC_CoopOwnership'.static.UnitCanAct(ActiveUnitState))
-	{
-		return; // already tried to move off this P1 soldier; no P2 soldier could be selected
-	}
 	// If none of the guest's soldiers can act, every soldier this skips to can't act either,
-	// so it would re-select them every tick, and each selection pulls the camera back.
-	// edge scrolling snapped back -- Kc
-	// Stop until one can act again, whatever the bound-skip switch says.
+	// so it would re-select them and pull the camera back.
 	if (!GuestHasSoldierThatCanAct())
 	{
 		if (!bLoggedNoneCanAct)
 		{
 			bLoggedNoneCanAct = true;
-			if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: none of the guest's soldiers can act; selection left on unit" @ ActiveUnitState.ObjectID, , 'X2TC');
+			if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: none of the guest's soldiers can act; selection left on unit" @ ActiveID, , 'X2TC');
 		}
 		return;
 	}
-	LastSkipFromUnitID = ActiveUnitState.ObjectID;
+	LastSkipFromUnitID = ActiveID;
 	// Try each P2 soldier once, through the same selection the NEXT SOLDIER button uses.
 	for (i = 0; i < 8; i++)
 	{
@@ -757,7 +773,9 @@ function SkipUnitWithoutActions(XComTacticalController TacticalController)
 		UnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TacticalController.GetActiveUnitStateRef().ObjectID));
 		if (UnitState != none && class'X2TC_CoopOwnership'.static.UnitCanAct(UnitState))
 		{
-			if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: unit" @ ActiveUnitState.ObjectID @ "is P1's or has no actions left; selected unit" @ UnitState.ObjectID, , 'X2TC');
+			LastCheckedUnitID = UnitState.ObjectID;
+			bLastCheckedCouldAct = true;
+			if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: unit" @ ActiveID @ "finished acting or is P1's; selected unit" @ UnitState.ObjectID, , 'X2TC');
 			return;
 		}
 		if (UnitState == ActiveUnitState)
@@ -899,6 +917,7 @@ function HidePathingUI(XComTacticalController TacticalController)
 	}
 	if (TacticalController.m_kPathingPawn != none)
 	{
+		TacticalController.m_kPathingPawn.UpdateConcealmentTilesVisibility(true);
 		TacticalController.m_kPathingPawn.SetVisible(false);
 	}
 	WorldData = class'XComWorldData'.static.GetWorldData();

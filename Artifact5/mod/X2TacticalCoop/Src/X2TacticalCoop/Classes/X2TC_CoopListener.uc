@@ -45,13 +45,16 @@ const ADDRESS_MAX_CHARS = 40;
 // (X2TC_CoopSession.CancelGuestConnect).
 // a mistyped address needed a restart -- Kc
 const CONNECTING_LABEL = "CO-OP: CONNECTING (CANCEL)";
-// Only X2TC_MainMenuListener still reads this (true: no MULTIPLAYER button). Both go
-// in 1.0.2; the old test layout it once switched to is gone.
-const RELEASE_UI = true;
 
 event OnInit(UIScreen Screen)
 {
 	local X2TC_CoopSession GuestSession;
+
+	if (UIShell(Screen) != none)
+	{
+		class'X2TC_CoopSession'.static.ClearMcpCallback("main menu");
+		`log("Main menu listener loaded, screen class:" @ string(Screen.Class.Name), , 'X2TC');
+	}
 
 	GuestSession = class'X2TC_CoopSession'.static.FindGuestSession();
 

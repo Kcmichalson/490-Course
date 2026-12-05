@@ -105,6 +105,8 @@ event Tick(float DeltaTime)
 	}
 	// The lag lines sample the partner's screen from here (logging only).
 	class'X2TC_CoopSession'.static.FindSession().LagTick();
+	// Goal 12: keep read-only greyed-out HUD and hidden pathing when inspecting the other player's unit.
+	class'X2TC_CoopSession'.static.UpdateReadOnlyInspectionUI();
 	VisMgr = `XCOMVISUALIZATIONMGR;
 	Tree = VisMgr != none ? VisMgr.VisualizationTree : none;
 	UpdateReveals(VisMgr, Tree);

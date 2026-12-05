@@ -12,7 +12,6 @@ player's ...\\XCom2-WarOfTheChosen\\XComGame\\Mods\\ folder.
 
 Checks, each of which stops the script:
   - the version given with --version equals X2TC_VERSION in the source
-  - SHOW_TEST_BUTTONS is false in the source (unless --allow-test-build)
   - the built folder's copy of every class file is byte-for-byte the
     source in mod/ (otherwise the mod was edited after the last build)
   - the compiled script is not older than the newest class file
@@ -37,11 +36,9 @@ MOD_NAME = "X2TacticalCoop"
 ARTIFACT_ROOT = Path(__file__).resolve().parent.parent
 SOURCE_CLASSES = ARTIFACT_ROOT / "mod" / MOD_NAME / "Src" / MOD_NAME / "Classes"
 VERSION_FILE = SOURCE_CLASSES / ("X2DownloadableContentInfo_" + MOD_NAME + ".uc")
-BUTTONS_FILE = SOURCE_CLASSES / "X2TC_MainMenuListener.uc"
 RELEASE_DIR = ARTIFACT_ROOT / "local" / "release"
 
 VERSION_RE = re.compile(r'const\s+X2TC_VERSION\s*=\s*"([^"]+)"\s*;')
-BUTTONS_RE = re.compile(r"const\s+SHOW_TEST_BUTTONS\s*=\s*(true|false)\s*;", re.IGNORECASE)
 
 
 class PackageError(Exception):
@@ -65,19 +62,12 @@ def find_in_source(path, pattern, what):
     return match.group(1)
 
 
-def check_source(version, allow_test_build):
+def check_source(version):
     source_version = find_in_source(VERSION_FILE, VERSION_RE, "X2TC_VERSION")
     if source_version != version:
         raise PackageError(
             "Version mismatch: --version %s, but the source says %s" % (version, source_version)
         )
-    buttons = find_in_source(BUTTONS_FILE, BUTTONS_RE, "SHOW_TEST_BUTTONS").lower()
-    if buttons == "true" and not allow_test_build:
-        raise PackageError(
-            "SHOW_TEST_BUTTONS is true: this is the test build. Set it to false and "
-            "rebuild, or pass --allow-test-build."
-        )
-    return buttons == "true"
 
 
 def check_built_folder(built):
@@ -138,18 +128,17 @@ def main():
     parser.add_argument("--mods-dir", required=True, help="the game's XComGame\\Mods folder")
     parser.add_argument("--version", required=True, help="must equal X2TC_VERSION in the source")
     parser.add_argument("--dry-run", action="store_true", help="check and list only; write nothing")
-    parser.add_argument("--allow-test-build", action="store_true", help="accept SHOW_TEST_BUTTONS = true")
     parser.add_argument("--force", action="store_true", help="replace an existing zip of this version")
     args = parser.parse_args()
 
     built = Path(args.mods_dir) / MOD_NAME
     try:
-        is_test_build = check_source(args.version, args.allow_test_build)
+        check_source(args.version)
         check_built_folder(built)
         entries = list_files(built)
         hashes = {relative: sha256_of(path) for path, relative in entries}
 
-        print("%s %s%s" % (MOD_NAME, args.version, " (TEST BUILD)" if is_test_build else ""))
+        print("%s %s" % (MOD_NAME, args.version))
         print("Built folder: %s" % built)
         for path, relative in entries:
             print("  %s  %8d  %s" % (hashes[relative], path.stat().st_size, relative))
@@ -158,9 +147,8 @@ def main():
             print("Dry run: checks passed, nothing written.")
             return 0
 
-        suffix = "-test" if is_test_build else ""
-        zip_path = RELEASE_DIR / ("%s-%s%s.zip" % (MOD_NAME, args.version, suffix))
-        list_path = RELEASE_DIR / ("%s-%s%s.sha256.txt" % (MOD_NAME, args.version, suffix))
+        zip_path = RELEASE_DIR / ("%s-%s.zip" % (MOD_NAME, args.version))
+        list_path = RELEASE_DIR / ("%s-%s.sha256.txt" % (MOD_NAME, args.version))
         if zip_path.exists() and not args.force:
             raise PackageError(
                 "%s already exists. If that zip was already sent, change the version "
@@ -173,7 +161,7 @@ def main():
 
         created = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
         lines = [
-            "%s %s%s" % (MOD_NAME, args.version, " (TEST BUILD)" if is_test_build else ""),
+            "%s %s" % (MOD_NAME, args.version),
             "Packaged: %s" % created,
             "",
             "SHA-256 of %s:" % zip_path.name,

@@ -25,9 +25,9 @@ Kc: "Don't worry about avenger CoOp yet".
   - the campaign side of goal 8 (pools).
 - Their sections stay as notes.
 - **The work that counts now:**
-  - the tactical goals: 12, 13, 11a-e, S2, S7, 1, and the third-connection
-    test in 7;
-  - 5a (squad tags), a host-side tactical setup aid.
+  - the tactical goals: 12, 11a-b, 11d, S2, 1, and the third-connection
+    test in 7 (13 shipped in 1.0.3; 1.0.4 shipped chunked mod-list handshake + size guard).
+  - *(Updated 2026-12-04, Kc: 11c controller support, 11e split turns, 5a squad tags, and S7 spectator mode / map reveal are deferred / moved off the active roadmap as potential future updates; 11d detection tiles stays in the current phase.)*
 
 **Updated the same day with Kc's answers** (the "Kc decided" lines
 below):
@@ -66,12 +66,12 @@ source before using them.
 | 11a | Saves without the mod | Likely | S-M | — | — |
 | 11b | Camera override removed | Likely | S | regression Match 2 | no class overrides |
 | 11d | Detection tiles on the partner | Likely | S-M | — | — |
-| 11e | Split-turn option (by owner) | Likely | S-M | — | — |
-| 11c | Controller for the partner | Likely | M | a gamepad to test | — |
+| 11e | Split-turn option (by owner) — *off roadmap (potential future update, 2026-12-04)* | Likely | S-M | — | — |
+| 11c | Controller for the partner — *off roadmap (potential future update, 2026-12-04)* | Likely | M | a gamepad to test | — |
 | 11f | Enemy Within netcode lead | Research only | S | an EW install | informs 1 |
 | 1 | Lag fix: new frames, third try | Uncertain | M-L | — | 2, 3, 7, 10 |
 | 2 | Stay together between missions (2a auto-accept parked) | Likely (auto-accept); uncertain (one connection throughout) | M / L | — | 3, 4, 5b, 8, 10 |
-| 5 | Choosing soldiers | Likely (host tags); likely (partner picks, after 2) | S / M | 2 for 5b | 10 |
+| 5 | Choosing soldiers | Deferred (`5a` parked 2026-12-04; `5b` on hold after 2) | S / M | 2 for 5b | 10 |
 | 6 | Covert Infiltration / LWOTC | Likely (CI); uncertain (LWOTC) | S / M | LWOTC's authors | — |
 | 3 | Partner views the Avenger | Likely (dashboard); uncertain (real Avenger) | M / L | 2 | 4 |
 | 8 | Character pool sharing | Likely | M | a session | 10 |
@@ -80,7 +80,7 @@ source before using them.
 | 4 | Avenger co-op management | Uncertain | L-XL | 2, 3 | — |
 | 10 | Shared campaign, host-saved (Kc's model) | Uncertain (likely for the early phases) | L-XL | 2, 3, 4 | — |
 | S2 | Mission results for the partner | Likely (guess) | S-M | — | — |
-| S7 | SPECTATE button (no soldiers), map revealed | Uncertain | M | — | 7 |
+| S7 | SPECTATE button (no soldiers), map revealed — *off roadmap (potential future update, 2026-12-04)* | Uncertain | M | — | 7 |
 
 ---
 
@@ -1154,11 +1154,8 @@ Not suggested: in-game chat (Steam's overlay covers it), and turn timers
   the once-per-version screen in 1.0.2;
 - **11a:** saves without the mod;
 - **11b:** the camera override (already planned for 1.0.2);
-- **5a:** squad tags;
 - **11d:** detection tiles;
-- **11e(C):** split-turn option;
 - **S2:** mission results on the partner (the game's own screen);
-- **11c:** controller, once a pad is at hand;
 - **6a and suggestion 5:** the Covert Infiltration and Ironman tests,
   during normal play.
 
@@ -1167,8 +1164,6 @@ Not suggested: in-game chat (Steam's overlay covers it), and turn timers
 - **11f:** the Enemy Within observation, if route 1 fails.
 - **8:** the pool paste code (out of battle). It isn't tactical, so it
   ranks after the tactical items; Kc decides when.
-- **S7:** the SPECTATE button and the "Enable Spectator for Client"
-  setting.
 - (**2a**, auto-accept, is parked for a later iteration.)
 
 **Phase C: tactical, needs a third player.**
@@ -1192,7 +1187,11 @@ Goal 4 becomes part of this, as requests, not the baton.
 **Phase E: moonshots:**
 - **7:** a third commander (if the test and goal 1 pass).
 
-**Far reach (parked):**
+**Far reach / potential future updates (not on roadmap):**
+- **5a:** host squad-select tags (deferred 2026-12-04);
+- **S7:** SPECTATE button and map reveal (parked 2026-12-04);
+- **11c:** controller for the partner (parked 2026-12-04);
+- **11e(C):** split-turn option (parked 2026-12-04);
 - **9:** the replay mod and tool;
 - **the other suggestions:** resync, map pings, mod-list helper, Ironman
   test, friends-list join, languages.

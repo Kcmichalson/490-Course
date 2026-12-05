@@ -16,7 +16,7 @@ X2TacticalCoop/X2TacticalCoop.x2proj        title and description
 X2TacticalCoop/Config/                      declares and loads the script package; DLCIdentifier;
                                             the Community Highlander as a required mod
 X2TacticalCoop/Localization/                localization (.int) files
-X2TacticalCoop/Src/X2TacticalCoop/Classes/  UnrealScript classes (37):
+X2TacticalCoop/Src/X2TacticalCoop/Classes/  UnrealScript classes (34):
   Connection and session
     X2TC_CoopSession                          the co-op session: direct IP or Steam connection, history
                                               sends, partner orders, shared turn, hacks, mission end,
@@ -44,7 +44,7 @@ X2TacticalCoop/Src/X2TacticalCoop/Classes/  UnrealScript classes (37):
     X2TC_CoopMindControlGroup                 moves a hacked or mind-controlled unit out of its old AI group
     X2TC_CoopSPRules                          units created mid-mission keep their single-player abilities
     X2TC_CoopRulesAbility, X2TC_CoopRulesEffect  hidden passive: flanking crit and suppression as in
-                                              single player
+                                              single player (session-only; solo saves stay clean)
     X2TC_CoopStasisLanceCalc                  Skulljack and Skullmine chance as in single player
     X2TC_Action_CameraFollowUnit              the one class override: the follow camera while connected
   Screens and input
@@ -69,15 +69,9 @@ X2TacticalCoop/Src/X2TacticalCoop/Classes/  UnrealScript classes (37):
     X2TC_CoopPauseListener                    the pause menu pauses as in single player
   Start-up and diagnostics
     X2DownloadableContentInfo_X2TacticalCoop  the version (X2TC_VERSION); after templates are created:
-                                              the loaded and version lines, the passive, the Skulljack calc
+                                              the loaded and version lines, Skulljack calc, and session-only rules
     X2TC_CoopObjectLink                       Verbose only: map objects against their states, the hack probe
     X2TC_CoopShotProbe                        Verbose only: greyed-out targets on the partner
-  Legacy shell and trace listeners (deletion proofs in plans/patch-101-plan.md)
-    X2TC_MainMenuListener                     clears the online-check callback and logs "loaded" when the
-                                              main menu opens; its MULTIPLAYER and test buttons are off
-    X2TC_MPTraceListener                      Verbose only: multiplayer-shell diagnostics, unused by co-op
-    X2TC_MatchTraceListener                   Verbose only: multiplayer lobby and match diagnostics, unused
-                                              by co-op
 ```
 
 ## Launching

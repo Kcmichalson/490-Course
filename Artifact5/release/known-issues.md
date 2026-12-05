@@ -1,10 +1,10 @@
-# Fireteam: Networked Co-Op: known issues (1.0.0)
+# Fireteam: Networked Co-Op: known issues (draft for 1.0.5)
 
-Status as of 1.0.0 (2026-11-29, game build 8270065). The last test runs
-were 0.9.10-0.9.14, PC host plus laptop partner over direct IP; Steam
-joins were last tested with 0.9.8 (2026-11-28), and nothing on the Steam
-path has changed since. Every line here comes from a test run recorded in
-LOG.md; unconfirmed reports are marked.
+Status as of `1.0.4` (2026-12-04, game build `8270065`), with `1.0.5` items noted as
+pending in-game check (`checklists/patch-105.md`). PC host plus laptop partner over
+direct IP; Steam joins were last tested with `0.9.8` (2026-11-28), and nothing on the
+Steam path has changed since. Every line here comes from a test run recorded in
+LOG.md; unconfirmed or pending items are marked.
 
 ## Limits by design
 - **Two players only.** Part of the game's network code is fixed at two.
@@ -15,11 +15,8 @@ LOG.md; unconfirmed reports are marked.
   hacked or mind-controlled enemies. They don't appear on CO-OP: SQUAD.
 - **Same mods and DLC on both PCs.** The mod compares the lists when the
   partner joins and names any difference.
-- **Add or remove the mod between missions, not mid-mission.** A tactical
-  save made with the mod loads without it after the game's missing-mod
-  warning ("load anyway"), but some units may misbehave for the rest of
-  that mission (seen: a Skirmisher that couldn't act again, a Shadowbind
-  copy attacking nothing). Avenger saves don't hold the mod's data.
+- **Add or remove the mod between missions, not mid-mission.** Solo tactical saves and Avenger saves made without starting a co-op session no longer embed the mod's passive (`1.0.5`, pending check). A tactical save made *during* a connected co-op mission still references `X2TC_CoopRules`.
+- **Multi-part mission transitions disconnect between segments.** Missions that change maps mid-mission (*Lost and Abandoned*, *Shen's Last Gift*, Chosen Strongholds, Operation Leviathan) close the session when the segment map unloads; re-host on the next segment and rejoin (`1.0.5` fixes the partner loading the wrong segment map, pending check).
 - **Start the game before accepting an invite.** An invite accepted while
   the game is closed doesn't join.
 
@@ -34,7 +31,9 @@ LOG.md; unconfirmed reports are marked.
 | Partner: Ctrl+right-click waypoints don't work | Moves without waypoints work |
 | Partner: doors can't be opened with a left-click | The hotbar's Open works (the door can still look shut on the partner's screen; it's passable) |
 | Partner: the ADVENT crate airlift plays from the wrong place, and the old crate stays visible | Visual only |
-| Partner: detection-warning tiles don't show | Ask the host before moving near enemies while concealed |
+| Partner: detection-warning tiles don't show | Updated for `1.0.5` (`checklists/patch-105.md`, pending check); otherwise ask the host before moving near enemies while concealed |
+| Partner: after a `Reload`, the ammo bar can stay empty; flashbang `"Blinded!"` flyover can miss | Visual only; the ammo and status apply normally |
+| Partner: joining mid-turn in a cutscene-heavy mission (seen on *Lost and Abandoned* Part 1) can leave `"THE LOST"` banner up until the next XCOM turn; skipped Lost deaths can leave dead models standing | Clears on the next XCOM turn; dead units cannot act |
 | Partner: can't move a second soldier while one is still moving | Wait for the move to finish |
 | Partner: aiming a grenade or other area ability also shows a move line; healing a soldier the partner doesn't own shows no highlight | Both actions work |
 | The host can't save while the partner's action is playing | Save between actions |
@@ -44,6 +43,13 @@ LOG.md; unconfirmed reports are marked.
 
 If something misbehaves, **CO-OP: EXPERIMENTAL FIXES** on the tactical screen turns
 individual fixes off, or all of them at once with SAFE MODE.
+
+## Fixed in 1.0.1–1.0.4 (and planned for 1.0.5)
+- **1.0.1:** Early partner drop before replay starts no longer blocks rejoins; leaving via `CO-OP: LEAVE` no longer shows `HOST DISCONNECTED`; main-menu `CO-OP` box adds `CANCEL` so Escape no longer opens `JOIN BY IP`.
+- **1.0.2:** Stale connections from an earlier mission no longer drop the real partner after 60 s.
+- **1.0.3:** Added the main-menu update notice window (`X2TC_CoopUpdateNotice`).
+- **1.0.4:** Chunked mod/DLC handshake and 800-byte remote-command size guard fix disconnects when 42+ mods are active.
+- **1.0.5 (pending test):** Multi-part Stage 2/3 map load (`PlotMapName`), inspecting spent and partner soldiers read-only with greyed-out abilities, partner detection tiles, session-only rules for solo saves, and pause-menu hotkey guard.
 
 ## Fixed during the 0.9 tests
 - The partner's hack meter now shows the host's roll (0.9.9).

@@ -4332,6 +4332,8 @@ function SendGuestMove(int UnitID, array<TTile> Tiles, int FramesNow)
 	MovesSent++;
 	LastGuestMoveUnitID = UnitID;
 	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop guest: captured move" @ MovesSent @ "(unit" @ UnitID $ "," @ Tiles.Length @ "tiles), sent; not applied locally (frames=" $ FramesNow $ ")", , 'X2TC');
+	// 1.0.8 logging: the destination and how current the partner's screen was
+	if (class'X2TC_CoopFixes'.static.Verbose() && Tiles.Length > 0) `log("Coop aim (guest): move unit" @ UnitID @ "to tile" @ Tiles[Tiles.Length - 1].X $ "," $ Tiles[Tiles.Length - 1].Y $ "," $ Tiles[Tiles.Length - 1].Z $ ";" @ GuestViewText(), , 'X2TC');
 }
 
 // Guest: the controller marks a unit as moving when it submits a path
@@ -4856,6 +4858,8 @@ function SendGuestAbility(XComGameStateContext_Ability AbilityContext, int Frame
 
 	if (GuestOrderPending(string(AbilityContext.InputContext.AbilityTemplateName), AbilityContext.InputContext.SourceObject.ObjectID))
 	{
+		// 1.0.8 logging: where the dropped click aimed (the aiming screen closes anyway)
+		if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop aim (guest): dropped" @ AbilityContext.InputContext.AbilityTemplateName @ "unit" @ AbilityContext.InputContext.SourceObject.ObjectID @ AimText(AbilityContext.InputContext.TargetLocations, AbilityContext.InputContext.MultiTargets) $ ";" @ GuestViewText(), , 'X2TC');
 		return;
 	}
 	class'XComGameStateNetworkManager'.static.AddCommandParam_String(string(AbilityContext.InputContext.AbilityTemplateName), Params);
@@ -4890,6 +4894,72 @@ function SendGuestAbility(XComGameStateContext_Ability AbilityContext, int Frame
 	LastOwnActionFrames = FramesNow;
 	AbilitiesSent++;
 	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop guest: captured ability" @ AbilitiesSent @ AbilityContext.InputContext.AbilityTemplateName @ "(unit" @ AbilityContext.InputContext.SourceObject.ObjectID $ ", target" @ AbilityContext.InputContext.PrimaryTarget.ObjectID $ "," @ AbilityContext.InputContext.TargetLocations.Length @ "locations," @ PathTiles.Length @ "path tiles), sent; not applied locally (frames=" $ FramesNow $ ")", , 'X2TC');
+	// 1.0.8 logging: the aim point read at the click, the units the partner's aiming
+	// showed, and how current their screen was
+	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop aim (guest): sent" @ AbilityContext.InputContext.AbilityTemplateName @ "unit" @ AbilityContext.InputContext.SourceObject.ObjectID @ AimText(AbilityContext.InputContext.TargetLocations, AbilityContext.InputContext.MultiTargets) $ ";" @ GuestViewText(), , 'X2TC');
+}
+
+// Logging only (1.0.8): an ability's aim point, its tile and the units hit, in one short
+// piece, e.g. "at 1234,567,64 (tile 12,5,0) hits 2: 58,60".
+static function string AimText(array<vector> Locs, array<StateObjectReference> Hits)
+{
+	local string Text;
+	local TTile Tile;
+	local int i;
+
+	if (Locs.Length == 0)
+	{
+		Text = "no location";
+	}
+	else
+	{
+		Tile = `XWORLD.GetTileCoordinatesFromPosition(Locs[0]);
+		Text = "at" @ Round(Locs[0].X) $ "," $ Round(Locs[0].Y) $ "," $ Round(Locs[0].Z) @ "(tile" @ Tile.X $ "," $ Tile.Y $ "," $ Tile.Z $ ")";
+		if (Locs.Length > 1)
+		{
+			Text = Text @ "+" $ (Locs.Length - 1) @ "more";
+		}
+	}
+	Text = Text @ "hits" @ Hits.Length;
+	for (i = 0; i < Hits.Length && i < 8; i++)
+	{
+		Text = Text $ (i == 0 ? ": " : ",") $ Hits[i].ObjectID;
+	}
+	if (Hits.Length > 8)
+	{
+		Text = Text $ ",...";
+	}
+	return Text;
+}
+
+// Logging only (1.0.8): how current the partner's screen was when they gave an order, so a
+// shot aimed at an old picture shows in the log, e.g. "view behind 1.2s, oldest frame 1731
+// X2Action_CreateDoppelganger, replay frame 1915 of 1915, input on=True, aiming=True".
+function string GuestViewText()
+{
+	local X2TC_CoopReplayMgr Follower;
+	local string ActionName, BehindText, OldestText;
+	local int Oldest;
+
+	Follower = class'X2TC_CoopReplayMgr'.static.FindFollower();
+	BehindText = "?";
+	OldestText = "none";
+	if (Lag != none)
+	{
+		if (Lag.LastBehindMs >= 0)
+		{
+			BehindText = class'X2TC_CoopLagLog'.static.SecondsText(Lag.LastBehindMs);
+		}
+		Oldest = Lag.OldestPlayingFrame(ActionName);
+		if (Oldest >= 0)
+		{
+			OldestText = string(Oldest) @ ActionName;
+		}
+	}
+	return "view behind" @ BehindText $ ", oldest frame" @ OldestText
+		$ ", replay frame" @ (Follower != none ? string(Follower.CurrentHistoryFrame) : "?") @ "of" @ `XCOMHISTORY.GetNumGameStates()
+		$ ", input on=" $ (Follower != none && Follower.bGuestInputOn)
+		$ ", aiming=" $ class'X2TC_CoopTurnUI'.static.IsAiming();
 }
 
 // Host: a guest ability arrived; keep it and try to apply it.
@@ -4942,6 +5012,7 @@ function TryApplyGuestAbility()
 	local GameRulesCache_Unit UnitCache;
 	local AvailableAction Action;
 	local int i, ActionIndex, TargetIndex, FramesBefore;
+	local array<StateObjectReference> Hits; // 1.0.8 logging
 	local string BusyReason, Refusal;
 	local XComGameState_Ability AbilityState;
 	local AvailableTarget AreaTarget;
@@ -5065,6 +5136,15 @@ function TryApplyGuestAbility()
 	if (class'XComGameStateContext_Ability'.static.ActivateAbility(Action, TargetIndex, PendingAbilityLocations, none, UsePath))
 	{
 		if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host: guest ability" @ AbilitiesReceived @ PendingAbilityName @ "applied (unit" @ PendingAbilitySourceID $ ", target index" @ TargetIndex $ ", waited" @ (Seconds - PendingAbilitySecond) $ "s), frames" @ FramesBefore @ "->" @ `XCOMHISTORY.GetNumGameStates(), , 'X2TC');
+		// 1.0.8 logging: the point the host fired at and the units its area held
+		if (class'X2TC_CoopFixes'.static.Verbose())
+		{
+			if (TargetIndex >= 0 && TargetIndex < Action.AvailableTargets.Length)
+			{
+				Hits = Action.AvailableTargets[TargetIndex].AdditionalTargets;
+			}
+			`log("Coop aim (host): applied" @ PendingAbilityName @ "unit" @ PendingAbilitySourceID @ "target" @ PendingAbilityTargetID @ AimText(PendingAbilityLocations, Hits) @ "after" @ (Seconds - PendingAbilitySecond) $ "s", , 'X2TC');
+		}
 		SendMoveResult(true, string(PendingAbilityName) @ "unit" @ PendingAbilitySourceID, PendingAbilitySourceID);
 		HostMaybeSendPartial(`XCOMNETMANAGER); // don't wait for the next poll
 		ShowBanner("P2's" @ PendingAbilityName @ "unit" @ PendingAbilitySourceID);

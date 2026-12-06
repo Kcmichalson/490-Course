@@ -38,7 +38,8 @@
 ---
 
 ## Added after Claude's review (Session 16)
-Use the same build. Verbose on for all of these.
+Use the same build. Verbose is now on by default (check the Coop fixes line
+says verbose=True).
 1. **Matching 50-mod join:** the 50 dummy mods on both PCs, JOIN BY IP.
    - Pass: "sending 10 content part(s) (... 3 per tick)" and "sent 10
      content part(s)" on both logs, "mods and DLC match", no "bunch
@@ -60,4 +61,14 @@ Use the same build. Verbose on for all of these.
 6. **Switch off:** EXPERIMENTAL FIXES, turn "Partner: simultaneous soldier moves"
    off, then move two P2 soldiers one after the other. Pass: each move
    plays; the second waits for the first, as in 1.0.6.
+7. **Rocket and the mouse wheel (friend's report, Session 16):** on the
+   laptop, give a P2 soldier a grenade or rocket. (a) Aim at an enemy, click
+   once, then roll the wheel right away. (b) Aim, roll the wheel one notch,
+   then click. Note where the aiming circle was when you clicked and where
+   the blast lands. Pass for (a): the blast lands where you clicked.
+   (b) is expected to move the aim up or down a floor before the click
+   (the stock F/C keys do the same); note how far it jumps.
+   Logs: the laptop's `Coop aim (guest): sent` tile should equal the PC's
+   `Coop aim (host): applied` tile; `Coop wheel (guest)` lines show each
+   floor step and whether you were aiming.
 Save logs as m7-108-pc-3.log / m7-108-laptop-3.log.

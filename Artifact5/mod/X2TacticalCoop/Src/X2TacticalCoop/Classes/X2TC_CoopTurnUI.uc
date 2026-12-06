@@ -59,6 +59,16 @@ static function UITacticalHUD GetHUD()
 	return UITacticalHUD(Pres.ScreenStack.GetScreen(class'UITacticalHUD'));
 }
 
+// Logging only (1.0.8): true while an ability's aiming is open on this PC. The ability
+// bar keeps its targeting method while aiming (UITacticalHUD_AbilityContainer.uc L40).
+static function bool IsAiming()
+{
+	local UITacticalHUD HUD;
+
+	HUD = GetHUD();
+	return HUD != none && HUD.m_kAbilityHUD != none && HUD.m_kAbilityHUD.TargetingMethod != none;
+}
+
 static function UITurnOverlay GetOverlay()
 {
 	local XComPresentationLayer Pres;

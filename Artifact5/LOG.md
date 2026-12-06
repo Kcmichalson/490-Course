@@ -11302,3 +11302,209 @@ Session 13; no new test this session).
     - **How It Was Verified:** tool-log/2026-12-05.jsonl, the file read in
       full, the .pyc header (built from the edited file, 16:54:26), and the
       two plans.
+
+### 2026-12-06 — Session 16 (continued, Claude): friend session over Steam on 1.0.5 read (no code)
+
+- **Agent:** Claude (Opus 5.5).
+- **Test:** Kc hosted on the PC and a friend joined on their own PC over
+  Steam, both running the Workshop copy of 1.0.5 (item 3847962847, loaded
+  from steamapps\workshop\content on both). Game build 8270065 on the host
+  (appmanifest_268500.acf); the friend's build ID isn't in their log, but
+  both logs show the same engine (Version 8917, Changelist 1100000).
+  Logs: local/m7-logs/m7-105-steam-pc.log (host) and
+  m7-105-steam-client.log (friend).
+- **What the logs show (finding):**
+  - Join by Steam invite: the friend accepted the invite from the main
+    menu ("co-op invite accepted without JOIN (STEAM); joining directly"),
+    steamsockets connection on attempt 1, connected at 6 s.
+  - Handshake: versions 1.0.5 = 1.0.5; mods and DLC matched (1 part, 132
+    chars: 5 DLC, both Highlanders, X2TacticalCoop). The host's 50 dummy
+    mods were found on disk but not active, so this run doesn't test the
+    >41-mod case.
+  - History: 251 frames (60,800 bytes in 100 bunches), plot
+    Plot_TWN_Vehicle_Blvd_Ravine; the friend's replay started at frame 0
+    and was following about 26 s after the request.
+  - Play: about 11 minutes (host 174.9 s to 824.6 s), frames 251 to 2263,
+    several turns. P2 owned units 21 and 31; their moves and abilities ran
+    on the host (including a SparkRocketLauncher aimed at a location), and
+    the co-op flanking crit fired for P2's unit 31.
+  - One P2 move refused by the host ("no path in range to tile 29,29,1"),
+    and three re-orders held on the friend's side ("the last order has no
+    result yet"). Both are 1.0.5's expected one-order-at-a-time behavior.
+  - Lag: ping 44 ms, but the alien turns made the friend fall behind
+    (lag summaries up to 30 s behind). Fast mode and skip-ahead caught up
+    each time (6 skip-aheads, up to 30 s skipped).
+  - End: the host paused and left the mission; the friend got CO-OP: HOST
+    DISCONNECTED and both sides cleaned up and destroyed the Steam session.
+  - No mod errors. The bare "Script call stack" lines (893 on the host,
+    9 on the friend) have no warning text; most start in the game's own
+    functions, so they look like the game's own trace prints (guess). Two
+    redscreens on the friend come from X2Ability_Spectre's visualization
+    (the game's own code, reached through the replay).
+- **Against SPEC.md (M4 checks, "a short friend session over Steam"):**
+  this run covers it: a real friend on another PC, over Steam, on the
+  public build, with the build ID recorded. It is a 1.0.5 result; 1.0.8
+  still needs its own checklist run.
+- **Changed:** LOG.md only.
+- **Session 16 prompt log (continued):**
+  - **Prompt:** "I guess that's fine then, will keep in mind to harder
+    scrutinize Antigravity's actions. Alright so what's in the current
+    iteration for the commit name and testing? I haven't committeed since
+    1.0.5"
+    - **Provided:** a commit message for everything since 1.0.5 (1.0.7,
+      1.0.8 and my review fixes, marked not built) and the 1.0.8 test
+      order from checklists/patch-108.md. No files changed.
+    - **Misreads / rule breaks:** that turn didn't add itself to this
+      prompt log (no files changed); added here.
+  - **Prompt:** "Also for class I did a quick connection test today with a
+    friend with the current steam build (105). Logs attached. Hopefully
+    that's suitable for the steam check"
+    - **Provided:** read both logs in local/m7-logs and this entry.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** the X2TC lines and warnings in both logs,
+      the mod paths, and the buildid in appmanifest_268500.acf (8270065).
+  - **Prompt:** "They commented that they whiffed the spark rocket because
+    of latency"
+    - **Provided:** a look at the rocket the friend says they whiffed, in
+      both logs and the SDK (below). No code changed.
+    - **What the logs and SDK show:**
+      - The game's rocket can't miss or scatter: RocketLauncherAbility
+        (XComGame\Classes\X2Ability_HeavyWeapons.uc
+        L43-45) sets bGuaranteedHit = true, and SparkRocketLauncher
+        (DLC_3\Classes\X2Ability_SparkAbilitySet.uc L1642) is built from
+        it. Nothing in SrcOrig's XComGame classes adds scatter.
+      - The host fired it at the point the friend aimed (sent rounded to
+        whole units; a tile is 96) and found 1 unit in its area (host log
+        L3703, 587.45 s). The friend's aiming preview lists its targets
+        with the same function the host uses
+        (X2TargetingMethod_Grenade.uc L248,
+        GatherAdditionalAbilityTargetsForLocation), so the two only differ
+        if the boards differed.
+      - The host's board had been still for 15.5 s before the shot
+        (Available Actions at 571.91 s), and the friend's log has no
+        catch-up line between 581.6 s and 748 s (their clock), so their
+        screen wasn't 3+ s behind when they aimed.
+      - What latency did do: the result came back about 1.3-2.5 s after the
+        click (lag summaries, "arrive" averages).
+      - One odd thing: after the skip-aheads at 569 s, 760 s and 782 s, the
+        friend's oldest playing action stayed at frame 1731
+        (X2Action_CreateDoppelganger) for over 200 s. A stuck visual could
+        leave a pawn drawn somewhere other than its real tile (guess).
+    - **Result:** not explained by the logs. Logging was not Verbose, so
+      neither side recorded the aim point or which units were hit. Kc to
+      ask the friend what the whiff was (no enemy hit, fewer than the
+      preview showed, or the blast landed somewhere else); I didn't guess
+      it.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** host log L3700-3735, the friend's log
+      around 581-782 s, X2TC_CoopSession.uc L4864-4870 (send) and
+      L5026-5040 (host area), and the SDK lines cited above.
+  - **Prompt:** "They said that they scrolled after clicking and that
+    caused the rocket to be shot on the other side of the screen"
+    - **Provided:** traced when the partner's aim point is read and what
+      the mouse wheel does on the partner's screen; added check 7 to
+      checklists/patch-108.md. No code changed.
+    - **What the code shows:**
+      - The aim point is read at the click: the game's ConfirmAbility
+        (UITacticalHUD_AbilityContainer.uc L625) reads the targeting
+        method's locations, and the mod captures the submitted ability in
+        the same call and sends it at once (X2TC_CoopReplayMgr.uc
+        L1259-1328, HandleSubmittedGameStateContext; X2TC_CoopSession.uc
+        L4864-4870). The aiming screen then closes. By the code, a scroll
+        after a click that took can't move the shot.
+      - On the partner's screen the mod handles the wheel: while their
+        input is on, each notch moves the 3D cursor up or down a floor
+        (X2TC_CoopInput.uc L184-212, switch "Partner screen: mouse wheel
+        changes floors"), whatever they are doing, aiming included. The
+        rocket aims at the cursor (X2TargetingMethod_RocketLauncher.uc
+        L67-76), so a notch that lands before the click takes moves the
+        aim a floor up or down, which at the camera's angle can be a long
+        way across the screen (guess).
+      - The logs can't place the scroll: the mod logs only the first 6
+        wheel events (all at 608.18-608.21 s on the friend's clock, before
+        the rocket), and Verbose was off.
+    - **Result:** two guesses, not a finding: the wheel moved the aim a
+      floor before the click took, or the first click didn't take and a
+      later one fired from the moved cursor. Check 7 in
+      checklists/patch-108.md tests it. If (a) fails, a fix would keep the
+      aim point from changing after the click; if only (b) moves it, that
+      matches what the stock F/C keys do, but the partner's wheel could
+      skip floor changes while aiming. Either fix needs a plan first.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** code reading of the lines above and the
+      friend's log L686-691 (the 6 logged wheel events). Not tested.
+  - **Prompt:** "That is a pretty big concern when lag gets worse is the
+    idea that the player needs to be able to click and then they can't be
+    expected to keep their mouse in the same spot for up to ten seconds
+    while the game catches up."
+    - **Provided:** checked every path from the partner's click to the
+      host's shot for a later read of the mouse. No code changed.
+    - **What the code shows:**
+      - Nothing reads the mouse after the click. The aim point goes into the
+        order at the click (X2TC_CoopSession.uc SendGuestAbility,
+        L4850-4893). The host keeps it and retries with the same point for
+        up to MOVE_RETRY_SECONDS (10 s) while busy (TryApplyGuestAbility,
+        L4937-4967), then fires at it or refuses.
+      - A click is never held and replayed later. Either it is sent at
+        once, or it is dropped on the partner's side (GuestOrderPending,
+        L4254-4290: the unit has an order pending, or it is still
+        animating), or it is ignored because their input is off.
+      - Gap 1: when a click is dropped, the aiming screen closes anyway
+        (HandleSubmittedGameStateContext returns true), so it looks as if
+        it fired. With simultaneous moves on, the "still animating" drop
+        shows nothing on screen, only a log line. The partner then aims
+        and clicks again; that click reads the mouse fresh, but it can look
+        as if the first shot moved.
+      - Gap 2: who is in the blast is decided when the host fires, up to
+        10 s after the click, so units that moved in between are or aren't
+        hit (the host's board is the truth).
+    - **Proposed (needs Kc's OK and a plan):** a status message for every
+      dropped click (and possibly keep the aiming screen open); Verbose
+      lines with the aim point on both sides, so check 7 can prove the
+      point is locked at the click.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** code reading of the lines above. Not tested.
+  - **Prompt:** "Please just include absolutely anything you think would
+    be helpful in the verbose logs, as long as it doesn't consume too many
+    tokens to analyze in the future. And you should probably enable it by
+    default until I ask you to prep a version for steam release. Honestly I
+    think we can just work until 1.1 currently without a new steam update"
+    - **Decision (Kc):** no Workshop update until 1.1; Verbose on by default
+      in development builds until Kc asks for a Steam release.
+    - **Provided:**
+      - X2TC_CoopFixes.uc: `VERBOSE_DEFAULT = true`.
+      - X2TC_CoopSession.uc: `Coop aim (guest): sent` / `dropped` (aim
+        point, tile, the units the partner's aiming showed, and how current
+        their screen was), `Coop aim (guest): move` (destination and screen
+        details), `Coop aim (host): applied` (the point fired at, the units
+        in its area, the wait); helpers AimText and GuestViewText.
+      - X2TC_CoopInput.uc: `Coop wheel (guest): floor up/down (aiming=...)`
+        for every floor step, and `Coop click (guest): left-click while
+        input is off` with the reason.
+      - X2TC_CoopTurnUI.uc: IsAiming (the ability bar's targeting method is
+        set while aiming, UITacticalHUD_AbilityContainer.uc L40).
+      - Docs: plans/patch-108-plan.md (new section with Kc's words),
+        checklists/patch-108.md (Verbose default; check 7 reads the new
+        lines), release/release-checklist.md (flip Verbose off before the
+        1.1 upload).
+      - All new lines are one per order, click or wheel notch, none per
+        frame. Version stays 1.0.8; not built.
+    - **Misreads / rule breaks:** the code was written on this message
+      without a separate plan approval; the plan section was written at the
+      same time and Kc's words are quoted in it.
+    - **How It Was Verified:** `python -I tools/check_unrealscript.py`: 34
+      files, 0 problems. CRLF, no trailing spaces in the 4 changed classes.
+      CurrentHistoryFrame is readable from outside the replay manager
+      (XComReplayMgr.uc L13, protectedwrite). Not built or tested.
+  - **Prompt:** "Alright, Give me a comprehesnive checklist I can do in one or
+    two instances please with my laptop"
+    - **Provided:** checklists/patch-108-run.md: every check in
+      checklists/patch-108.md (original 1-4, the old-save check, the Session
+      16 checks 1-7) in one run order over two instances. Instance 1: a
+      Skirmish with the 50 dummy mods on both (join, camera, parallel moves,
+      view-only clicks, grenade and wheel, switch off, end turn and
+      summary). Instance 2: the Fair Lost Targeting mismatch, then the old
+      Plaza save replay. Logs m7-108-pc-1/2 and m7-108-laptop-1/2, plus
+      m7-108-laptop-2-mismatch.
+    - **Misreads / rule breaks:** none. (The app reported a rewind before
+      this prompt; the Verbose edits were checked and are on disk.)

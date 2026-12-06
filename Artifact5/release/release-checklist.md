@@ -24,6 +24,9 @@ Updated 2026-11-29 for the 1.0.0 build.
       mission. Result: "add or remove it between missions". The Avenger
       save wasn't tested (no campaign save at hand).
 - [x] Version set to 1.0.0; Verbose log off by default.
+- [ ] **Before the next Workshop upload (1.1):** set `VERBOSE_DEFAULT =
+      false` in X2TC_CoopFixes.uc. Development builds since 1.0.8 have it
+      on (Kc, 2026-12-06).
 - [x] **Part C (Kc, 2026-11-29):** 1.0.0 built and played (Blacksite,
       join, squad split, 6 partner moves, LEAVE). Version 1.0.0 on both,
       verbose=False on both; the partner's log was 30 KB (0.9.x: 380-890

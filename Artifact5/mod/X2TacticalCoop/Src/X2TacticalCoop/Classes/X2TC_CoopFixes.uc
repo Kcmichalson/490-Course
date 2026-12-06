@@ -60,8 +60,9 @@ const FIX_DROP_LINK = 29;      // 1.0.2: the partner disconnects as soon as HOST
 const FIX_SIMULTANEOUS = 30;   // 1.0.7: client can move multiple soldiers in parallel (like SP)
 const FIX_COUNT = 31;
 
-// The Verbose log switch at launch (true: playtest builds; false: 1.0).
-const VERBOSE_DEFAULT = false;
+// The Verbose log switch at launch (true: playtest builds; false: Workshop releases).
+// 1.0.8: true in development builds until Kc asks for a Steam release (release checklist).
+const VERBOSE_DEFAULT = true;
 // 1.0.8: smart follow (skipping own plain moves) defaults OFF so players follow own moves like SP.
 const SMART_CAMERA_DEFAULT = false;
 

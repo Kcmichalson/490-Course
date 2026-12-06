@@ -50,3 +50,31 @@ published yet).
 Not changed (noted for Kc): partner abilities still use one host slot and may
 be refused more often during parallel moves; the guest summary screen's
 MAIN MENU label drops the controller icon.
+
+## Verbose logging and default (Session 16, 2026-12-06)
+Kc: "Please just include absolutely anything you think would be helpful in
+the verbose logs, as long as it doesn't consume too many tokens to analyze
+in the future. And you should probably enable it by default until I ask you
+to prep a version for steam release. Honestly I think we can just work
+until 1.1 currently without a new steam update"
+
+- `VERBOSE_DEFAULT = true` (X2TC_CoopFixes.uc). Flip it back when Kc asks
+  for a Steam release (release/release-checklist.md).
+- New Verbose lines, one per event (none per frame), each with a prefix
+  grep can find:
+  - `Coop aim (guest): sent` / `dropped`: the ability, the unit, the aim
+    point and its tile, the units the partner's aiming showed, and how
+    current their screen was (view behind, oldest playing frame, replay
+    frame, input on, aiming).
+  - `Coop aim (guest): move`: a move's destination tile and the same
+    screen details.
+  - `Coop aim (host): applied`: the point the host fired at, the units in
+    its area, and how long the order waited.
+  - `Coop wheel (guest): floor up/down (aiming=...)`: every floor step
+    (before, only the first 6 wheel events were logged).
+  - `Coop click (guest): left-click while input is off`: why a click did
+    nothing.
+- Classes: X2TC_CoopFixes, X2TC_CoopSession (AimText, GuestViewText),
+  X2TC_CoopInput, X2TC_CoopTurnUI (IsAiming). Logging only; no behavior
+  change.
+- Version stays 1.0.8 (not built). No Workshop update until 1.1.

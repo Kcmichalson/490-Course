@@ -208,6 +208,8 @@ function bool HandleKey(int ControllerId, name Key, EInputEvent EventType, optio
 			{
 				`CURSOR.DescendFloor();
 			}
+			// 1.0.8 logging: each floor step, and whether an ability was being aimed
+			if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop wheel (guest): floor" @ (Key == 'MouseScrollUp' ? "up" : "down") @ "(aiming=" $ class'X2TC_CoopTurnUI'.static.IsAiming() $ ")", , 'X2TC');
 		}
 		return true;
 	}
@@ -236,6 +238,11 @@ function bool HandleKey(int ControllerId, name Key, EInputEvent EventType, optio
 			&& !IsPauseOrModalBlocked() && !IsDialogShowing())
 		{
 			return HostViewOnlyLeftClick(EventType);
+		}
+		// 1.0.8 logging: a partner's click that lands while their input is off does nothing
+		if (Follower != none && !Follower.bGuestInputOn && EventType == IE_Released && class'X2TC_CoopFixes'.static.Verbose())
+		{
+			`log("Coop click (guest): left-click while input is off (input phase=" $ Follower.bInputPhase $ ", behind=" $ Follower.bBehind $ ", aiming=" $ class'X2TC_CoopTurnUI'.static.IsAiming() $ ")", , 'X2TC');
 		}
 		return !IsPauseOrModalBlocked() && EventType == IE_Released && Follower != none && Follower.SelectUnitUnderCursor();
 	}

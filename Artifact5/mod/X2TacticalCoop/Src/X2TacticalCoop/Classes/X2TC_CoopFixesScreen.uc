@@ -116,6 +116,7 @@ function RefreshRows()
 		Rows[i + 1].UpdateDataCheckbox(Label, "", class'X2TC_CoopFixes'.static.GetSwitch(Order[i]), OnCheckbox);
 	}
 	Rows[Rows.Length - 1].UpdateDataCheckbox("Verbose log (for bug reports; not a fix)", "", class'X2TC_CoopFixes'.static.Verbose(), OnCheckbox);
+	class'X2TC_CoopTurnUI'.static.SyncCameraCheckbox();
 }
 
 // The fixes in display order, grouped by their label's first word.
@@ -129,6 +130,7 @@ function BuildOrder()
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_CAN_ACT);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_TARGET_REFRESH);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_ATTACHED_MOVES);
+	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_SIMULTANEOUS);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_GUEST_BORDERS);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_PATH_HIDE);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_BANNER_IDLE);
@@ -138,8 +140,8 @@ function BuildOrder()
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_CATCH_UP);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_SKIP_AHEAD);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_PARTNER_PAUSE);
-	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_CAMERA);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_WATCHER_CAMERA);
+	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_SMART_CAMERA);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_PARTNER_LOOKAT);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_HACK_ROUTING);
 	Order.AddItem(class'X2TC_CoopFixes'.const.FIX_HACK_NO_CLICK);

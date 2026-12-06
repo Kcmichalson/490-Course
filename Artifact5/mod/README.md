@@ -46,14 +46,13 @@ X2TacticalCoop/Src/X2TacticalCoop/Classes/  UnrealScript classes (34):
     X2TC_CoopRulesAbility, X2TC_CoopRulesEffect  hidden passive: flanking crit and suppression as in
                                               single player (session-only; solo saves stay clean)
     X2TC_CoopStasisLanceCalc                  Skulljack and Skullmine chance as in single player
-    X2TC_Action_CameraFollowUnit              the one class override: the follow camera while connected
   Screens and input
     X2TC_CoopListener                         the co-op controls on the main menu and the tactical HUD;
                                               closes the stock replay screen on the partner
     X2TC_CoopMenuBar                          the CO-OP button in the retail main menu's bottom row
     X2TC_CoopJoinScreen                       JOIN (STEAM), JOIN BY IP and CANCEL (1.0.1)
     X2TC_CoopUpdateNotice                     the main menu's "what's new" window above CO-OP (1.0.3)
-    X2TC_CoopMenu                             the Co-op icon and its panel on the tactical HUD
+    X2TC_CoopMenu                             the Co-op icon and its panel on the tactical HUD (incl. FOLLOW CAM)
     X2TC_CoopSquadScreen                      the owner of each soldier and the session's settings
     X2TC_CoopFixesScreen                      CO-OP: EXPERIMENTAL FIXES: SAFE MODE, one switch per fix,
                                               the Verbose log switch
@@ -67,6 +66,7 @@ X2TacticalCoop/Src/X2TacticalCoop/Classes/  UnrealScript classes (34):
     X2TC_CoopHackListener                     the hack screen only on the hacking player's PC; the other
                                               player watches
     X2TC_CoopPauseListener                    the pause menu pauses as in single player
+    X2TC_CoopSummaryListener                  partner post-mission UIMissionSummary -> MAIN MENU (1.0.7)
   Start-up and diagnostics
     X2DownloadableContentInfo_X2TacticalCoop  the version (X2TC_VERSION); after templates are created:
                                               the loaded and version lines, Skulljack calc, and session-only rules

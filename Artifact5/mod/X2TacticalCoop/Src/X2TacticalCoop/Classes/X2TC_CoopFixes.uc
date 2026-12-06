@@ -19,8 +19,8 @@
 //  per-update X2TC lines run only while it's on.
 //  There's no switch for an auto-invite:
 //  auto-invite written and removed before any build -- Kc
-//  Also holds one camera diagnostic flag (CameraOverrideRan) and, since 1.0.3, whether the
-//  update window already had its one chance this launch (NoticeOfferedThisLaunch).
+//  Holds whether the update window already had its one chance this launch
+//  (NoticeOfferedThisLaunch).
 //
 //  Relies on (paths in Development\SrcOrig): nothing beyond Core\Classes\Object.uc.
 //---------------------------------------------------------------------------------------
@@ -32,7 +32,7 @@ const FIX_HACK_ROUTING = 1;    // hacks: the starter controls, the other watches
 const FIX_BOUND_SKIP = 2;      // the guest's cycling skips soldiers that can't act
 const FIX_VIP_HOST = 3;        // VIPs, civilians and other non-soldiers count as the host's
 const FIX_GUEST_BORDERS = 4;   // the guest's move range and cover icons (tutorial flag)
-const FIX_CAMERA = 5;          // the follow camera while connected (class override)
+const FIX_SMART_CAMERA = 5;    // 1.0.7/1.0.8: optional (default OFF): follow cam skips own soldier's plain moves
 const FIX_REPLAY_VISUALS = 6;  // the guest drops visuals it can't build (noise alert crash)
 const FIX_CAN_ACT = 7;         // "can act" uses the game's own rule (bound, panicked)
 const FIX_PATH_HIDE = 8;       // the guest hides its path preview when its input turns off
@@ -57,10 +57,13 @@ const FIX_SKIP_AHEAD = 26;     // 0.9.6: the partner jumps to the newest frame w
 const FIX_HACK_METER = 27;     // 0.9.9: the partner's hack meter shows the host's roll
 const FIX_MC_GROUP = 28;       // 0.9.11: a mind-controlled unit leaves its old AI group (host)
 const FIX_DROP_LINK = 29;      // 1.0.2: the partner disconnects as soon as HOST DISCONNECTED shows
-const FIX_COUNT = 30;
+const FIX_SIMULTANEOUS = 30;   // 1.0.7: client can move multiple soldiers in parallel (like SP)
+const FIX_COUNT = 31;
 
 // The Verbose log switch at launch (true: playtest builds; false: 1.0).
 const VERBOSE_DEFAULT = false;
+// 1.0.8: smart follow (skipping own plain moves) defaults OFF so players follow own moves like SP.
+const SMART_CAMERA_DEFAULT = false;
 
 // Config only so that run-time "default." assignments compile; never saved (see above).
 // Each stores OFF: false (the value at every launch) means the fix runs.
@@ -70,7 +73,7 @@ var config bool bHackRoutingOff;
 var config bool bBoundSkipOff;
 var config bool bVipHostOff;
 var config bool bGuestBordersOff;
-var config bool bCameraOff;
+var config bool bSmartCameraFlipped; // 1.0.8: defaults off (flipped relative to SMART_CAMERA_DEFAULT)
 var config bool bReplayVisualsOff;
 var config bool bCanActOff;
 var config bool bPathHideOff;
@@ -95,7 +98,7 @@ var config bool bCatchUpOff;
 var config bool bHackMeterOff;
 var config bool bMCGroupOff;
 var config bool bDropLinkOff;
-var config bool bCameraOverrideRan; // diagnostics: X2TC_Action_CameraFollowUnit has run this launch
+var config bool bSimultaneousOff;
 var config bool bNoticeOfferedThisLaunch; // 1.0.3: the update window already had its one chance this launch
 var config bool bVerboseFlipped;    // true once the Verbose log switch differs from VERBOSE_DEFAULT
 
@@ -109,17 +112,6 @@ static function SetVerbose(bool bOn)
 {
 	default.bVerboseFlipped = (bOn != VERBOSE_DEFAULT);
 	`log("Coop fixes: Verbose log" @ (bOn ? "ON" : "OFF"), , 'X2TC');
-}
-
-// Diagnostics for the camera override (X2TC_Action_CameraFollowUnit sets it).
-static function MarkCameraOverrideRan()
-{
-	default.bCameraOverrideRan = true;
-}
-
-static function bool CameraOverrideRan()
-{
-	return default.bCameraOverrideRan;
 }
 
 // 1.0.3: the update window (X2TC_CoopUpdateNotice) shows only on the first main menu of
@@ -154,7 +146,7 @@ static function bool GetSwitch(int Fix)
 		case FIX_BOUND_SKIP:     return !default.bBoundSkipOff;
 		case FIX_VIP_HOST:       return !default.bVipHostOff;
 		case FIX_GUEST_BORDERS:  return !default.bGuestBordersOff;
-		case FIX_CAMERA:         return !default.bCameraOff;
+		case FIX_SMART_CAMERA:   return SMART_CAMERA_DEFAULT != default.bSmartCameraFlipped;
 		case FIX_REPLAY_VISUALS: return !default.bReplayVisualsOff;
 		case FIX_CAN_ACT:        return !default.bCanActOff;
 		case FIX_PATH_HIDE:      return !default.bPathHideOff;
@@ -179,6 +171,7 @@ static function bool GetSwitch(int Fix)
 		case FIX_HACK_METER:     return !default.bHackMeterOff;
 		case FIX_MC_GROUP:       return !default.bMCGroupOff;
 		case FIX_DROP_LINK:      return !default.bDropLinkOff;
+		case FIX_SIMULTANEOUS:   return !default.bSimultaneousOff;
 	}
 	return false;
 }
@@ -192,7 +185,7 @@ static function SetSwitch(int Fix, bool bOn)
 		case FIX_BOUND_SKIP:     default.bBoundSkipOff = !bOn; break;
 		case FIX_VIP_HOST:       default.bVipHostOff = !bOn; break;
 		case FIX_GUEST_BORDERS:  default.bGuestBordersOff = !bOn; break;
-		case FIX_CAMERA:         default.bCameraOff = !bOn; break;
+		case FIX_SMART_CAMERA:   default.bSmartCameraFlipped = (bOn != SMART_CAMERA_DEFAULT); break;
 		case FIX_REPLAY_VISUALS: default.bReplayVisualsOff = !bOn; break;
 		case FIX_CAN_ACT:        default.bCanActOff = !bOn; break;
 		case FIX_PATH_HIDE:      default.bPathHideOff = !bOn; break;
@@ -217,6 +210,7 @@ static function SetSwitch(int Fix, bool bOn)
 		case FIX_HACK_METER:     default.bHackMeterOff = !bOn; break;
 		case FIX_MC_GROUP:       default.bMCGroupOff = !bOn; break;
 		case FIX_DROP_LINK:      default.bDropLinkOff = !bOn; break;
+		case FIX_SIMULTANEOUS:   default.bSimultaneousOff = !bOn; break;
 		default: return;
 	}
 	`log("Coop fixes: " $ FixName(Fix) @ "switched" @ (bOn ? "ON" : "OFF") $ ";" @ StateText(), , 'X2TC');
@@ -238,7 +232,7 @@ static function string FixName(int Fix)
 		case FIX_BOUND_SKIP:     return "Partner: Tab skips soldiers that can't act";
 		case FIX_VIP_HOST:       return "Rules: VIPs and civilians are the host's";
 		case FIX_GUEST_BORDERS:  return "Partner screen: move range and cover icons";
-		case FIX_CAMERA:         return "Camera: follow moves (override)";
+		case FIX_SMART_CAMERA:   return "Camera: skip following own moves";
 		case FIX_REPLAY_VISUALS: return "Stability: partner skips visuals it can't build";
 		case FIX_CAN_ACT:        return "Partner: can-act check uses the game's rule";
 		case FIX_PATH_HIDE:      return "Partner screen: hide the path while moving";
@@ -255,7 +249,7 @@ static function string FixName(int Fix)
 		case FIX_SUPPRESSION:    return "Rules: suppression penalty as in single player";
 		case FIX_SKULLJACK:      return "Rules: Skulljack chance as in single player";
 		case FIX_FOG_REVEAL:     return "Rules: reveal shooters in the fog";
-		case FIX_WATCHER_CAMERA: return "Camera: follow moves (watcher)";
+		case FIX_WATCHER_CAMERA: return "Camera: follow moves";
 		case FIX_INVITE_DIRECT:  return "Steam: a co-op invite joins directly";
 		case FIX_TARGET_REFRESH: return "Partner: refresh targets once caught up";
 		case FIX_CATCH_UP:       return "Partner screen: fast mode while behind";
@@ -263,6 +257,7 @@ static function string FixName(int Fix)
 		case FIX_HACK_METER:     return "Hacks: the partner's meter shows the host's roll";
 		case FIX_MC_GROUP:       return "Mind control: the unit leaves its old group";
 		case FIX_DROP_LINK:      return "Stability: partner drops the link when the host is lost";
+		case FIX_SIMULTANEOUS:   return "Partner: simultaneous soldier moves";
 	}
 	return "unknown fix" @ Fix;
 }
@@ -290,7 +285,7 @@ static function string ShortName(int Fix)
 		case FIX_BOUND_SKIP:     return "bound";
 		case FIX_VIP_HOST:       return "vip";
 		case FIX_GUEST_BORDERS:  return "borders";
-		case FIX_CAMERA:         return "camera";
+		case FIX_SMART_CAMERA:   return "smart camera";
 		case FIX_REPLAY_VISUALS: return "replay visuals";
 		case FIX_CAN_ACT:        return "can act";
 		case FIX_PATH_HIDE:      return "path hide";
@@ -315,6 +310,7 @@ static function string ShortName(int Fix)
 		case FIX_HACK_METER:     return "hack meter";
 		case FIX_MC_GROUP:       return "mc group";
 		case FIX_DROP_LINK:      return "drop link";
+		case FIX_SIMULTANEOUS:   return "simultaneous";
 	}
 	return "fix" $ Fix;
 }

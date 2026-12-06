@@ -292,7 +292,7 @@ Begin:
 //    replay is caught up; the replay's input state otherwise.
 function UpdateGuestInput()
 {
-	local bool bWantPhase, bWant;
+	local bool bWantPhase, bWant, bCanMoveNow;
 	local XComTacticalController TacticalController;
 	local X2TacticalGameRuleset Rules;
 
@@ -343,8 +343,22 @@ function UpdateGuestInput()
 		LogMoveState(TacticalController);
 	}
 
-	// And only with a soldier to control (NO SOLDIERS ASSIGNED otherwise).
-	bWant = bInputPhase && !bBehind && !class'XComGameStateVisualizationMgr'.static.VisualizerBusy() && HasControllableSoldier();
+	// 1.0.8: pause guest input while following P1's move/ability (P1 moves don't trigger
+	// VisualizerBlockingAbilityActivation, so check VisualizationTree / queued frames).
+	if (IsVisualizingPartnerAction())
+	{
+		bCanMoveNow = false;
+	}
+	else if (class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_SIMULTANEOUS))
+	{
+		bCanMoveNow = (`XCOMVISUALIZATIONMGR == none || !`XCOMVISUALIZATIONMGR.VisualizerBlockingAbilityActivation())
+			&& (StepForwardStopFrame - CurrentHistoryFrame <= 4);
+	}
+	else
+	{
+		bCanMoveNow = !bBehind && !class'XComGameStateVisualizationMgr'.static.VisualizerBusy();
+	}
+	bWant = bInputPhase && bCanMoveNow && HasControllableSoldier();
 	if (bWant != bGuestInputOn)
 	{
 		SetGuestInput(TacticalController, bWant);
@@ -411,6 +425,8 @@ function LogHackAvailability(XComTacticalController TacticalController)
 function UpdateTutorialControls(XComTacticalController TacticalController)
 {
 	local XComGameState_Unit ActiveUnitState;
+	local XGUnit UnitVis;
+	local X2TC_CoopSession Session;
 	local bool bAllow;
 	local string Why;
 
@@ -429,9 +445,24 @@ function UpdateTutorialControls(XComTacticalController TacticalController)
 	else
 	{
 		ActiveUnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TacticalController.GetActiveUnitStateRef().ObjectID));
+		UnitVis = ActiveUnitState != none ? XGUnit(ActiveUnitState.GetVisualizer()) : none;
+		Session = class'X2TC_CoopSession'.static.FindGuestSession();
 		if (ActiveUnitState == none || !GuestMayControl(ActiveUnitState))
 		{
 			Why = "the selected unit isn't the partner's";
+		}
+		else if (class'X2TC_CoopSession'.static.IsInspectingOtherSoldier())
+		{
+			Why = "inspecting view-only";
+		}
+		else if (UnitVis != none && (UnitVis.m_bIsMoving
+			|| (`XCOMVISUALIZATIONMGR != none && `XCOMVISUALIZATIONMGR.IsActorBeingVisualized(UnitVis))))
+		{
+			Why = "the selected soldier is moving";
+		}
+		else if (Session != none && Session.IsGuestUnitPending(ActiveUnitState.ObjectID))
+		{
+			Why = "waiting for the host on this soldier";
 		}
 		else if (!class'X2TC_CoopOwnership'.static.UnitCanAct(ActiveUnitState))
 		{
@@ -521,6 +552,10 @@ function bool SelectUnitUnderCursor()
 			|| UnitState.ObjectID == TacticalController.GetActiveUnitStateRef().ObjectID)
 		{
 			continue;
+		}
+		if (class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+		{
+			TacticalController.bManuallySwitchedUnitsWhileVisualizerBusy = true;
 		}
 		if (TacticalController.Visualizer_SelectUnit(UnitState))
 		{
@@ -615,6 +650,7 @@ function KeepPathingVisible(XComTacticalController TacticalController)
 	local UIScreen ReplayScreen;
 	local XComGameState_Unit ActiveUnitState;
 	local XComPathingPawn PathingPawn;
+	local X2TC_CoopSession Session;
 
 	if (TacticalController.Pres != none && TacticalController.Pres.ScreenStack != none)
 	{
@@ -633,6 +669,13 @@ function KeepPathingVisible(XComTacticalController TacticalController)
 	}
 	ActiveUnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TacticalController.GetActiveUnitStateRef().ObjectID));
 	if (ActiveUnitState == none || XGUnit(ActiveUnitState.GetVisualizer()) == none)
+	{
+		return;
+	}
+	Session = class'X2TC_CoopSession'.static.FindGuestSession();
+	if (XGUnit(ActiveUnitState.GetVisualizer()).m_bIsMoving
+		|| (`XCOMVISUALIZATIONMGR != none && `XCOMVISUALIZATIONMGR.IsActorBeingVisualized(ActiveUnitState.GetVisualizer()))
+		|| (Session != none && Session.IsGuestUnitPending(ActiveUnitState.ObjectID)))
 	{
 		return;
 	}
@@ -659,9 +702,19 @@ function RefreshPathingIfNeeded(XComTacticalController TacticalController)
 	local name InputStateName;
 	local int ActiveUnitID;
 	local string Reason;
+	local XComGameState_Unit ActiveUnitState;
+	local Actor UnitVis;
 
 	InputStateName = TacticalController.GetInputState();
 	ActiveUnitID = TacticalController.GetActiveUnitStateRef().ObjectID;
+	ActiveUnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(ActiveUnitID));
+	UnitVis = ActiveUnitState != none ? ActiveUnitState.GetVisualizer() : none;
+	if (XGUnit(UnitVis) != none && (XGUnit(UnitVis).m_bIsMoving
+		|| (`XCOMVISUALIZATIONMGR != none && `XCOMVISUALIZATIONMGR.IsActorBeingVisualized(UnitVis))))
+	{
+		LastSeenInputState = InputStateName;
+		return;
+	}
 
 	if (ActiveUnitID != LastRefreshUnitID)
 	{
@@ -724,7 +777,18 @@ function SkipUnitWithoutActions(XComTacticalController TacticalController)
 	local int ActiveID, i;
 	local bool bCanAct, bGuestControlled, bShouldAdvance;
 
-	if (bBehind || class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+	if (bBehind)
+	{
+		return;
+	}
+	if (class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_SIMULTANEOUS))
+	{
+		if (`XCOMVISUALIZATIONMGR != none && `XCOMVISUALIZATIONMGR.VisualizerBlockingAbilityActivation())
+		{
+			return;
+		}
+	}
+	else if (class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
 	{
 		return;
 	}
@@ -813,6 +877,8 @@ function MoveActiveUnitToCursor()
 {
 	local XComTacticalController TacticalController;
 	local X2TC_CoopSession Session;
+	local XComGameState_Unit UnitState;
+	local XGUnit UnitVis;
 	local array<TTile> Tiles;
 	local TTile CursorTile;
 	local vector CursorLocation;
@@ -826,6 +892,14 @@ function MoveActiveUnitToCursor()
 		return;
 	}
 	UnitID = TacticalController.GetActiveUnitStateRef().ObjectID;
+	UnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID));
+	UnitVis = UnitState != none ? XGUnit(UnitState.GetVisualizer()) : none;
+	if (UnitVis != none && (UnitVis.m_bIsMoving
+		|| (`XCOMVISUALIZATIONMGR != none && `XCOMVISUALIZATIONMGR.IsActorBeingVisualized(UnitVis))))
+	{
+		if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: MOVE TO CURSOR ignored (unit" @ UnitID @ "is already moving)", , 'X2TC');
+		return;
+	}
 	CursorLocation = `CURSOR.Location;
 	if (!`XWORLD.GetFloorTileForPosition(CursorLocation, CursorTile))
 	{
@@ -834,6 +908,8 @@ function MoveActiveUnitToCursor()
 	Tiles.AddItem(CursorTile);
 	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: MOVE TO CURSOR: unit" @ UnitID @ "to tile" @ TileText(CursorTile), , 'X2TC');
 	Session.SendGuestMove(UnitID, Tiles, `XCOMHISTORY.GetNumGameStates());
+	bIsTutorialAllowingControls = false;
+	HidePathingUI(TacticalController);
 }
 
 function SetGuestInput(XComTacticalController TacticalController, bool bOn)
@@ -970,13 +1046,17 @@ function int SelectGuestUnit(XComTacticalController TacticalController, int Dire
 {
 	local array<XComGameState_Unit> Units;
 	local XComGameState_Unit UnitState;
+	local XGUnit UnitVisualizer;
+	local X2TC_CoopSession Session;
 	local int i, Start, Index, Skipped;
-	local bool bSkipSpent;
+	local bool bSkipSpent, bSimul;
 
 	// A soldier bound by a Viper could be selected but not used, so skip soldiers that
 	// can't act (X2TC_CoopOwnership.UnitCanAct: no action points, or the
 	// ruleset's unit cache says no actions). Fix switch: "Partner: Tab skips soldiers that can't act".
 	bSkipSpent = class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_BOUND_SKIP);
+	bSimul = class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_SIMULTANEOUS);
+	Session = bSimul ? class'X2TC_CoopSession'.static.FindGuestSession() : none;
 
 	// Only the soldiers the guest may control.
 	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', UnitState)
@@ -989,6 +1069,17 @@ function int SelectGuestUnit(XComTacticalController TacticalController, int Dire
 			{
 				Skipped++;
 				continue;
+			}
+			if (bSimul)
+			{
+				UnitVisualizer = XGUnit(UnitState.GetVisualizer());
+				if ((UnitVisualizer != none && (UnitVisualizer.m_bIsMoving
+						|| (`XCOMVISUALIZATIONMGR != none && `XCOMVISUALIZATIONMGR.IsActorBeingVisualized(UnitVisualizer))))
+					|| (Session != none && Session.IsGuestUnitPending(UnitState.ObjectID)))
+				{
+					Skipped++;
+					continue;
+				}
 			}
 			Units.AddItem(UnitState);
 		}
@@ -1023,6 +1114,10 @@ function int SelectGuestUnit(XComTacticalController TacticalController, int Dire
 	for (i = 0; i < Units.Length; i++)
 	{
 		Index = ((Start + i * Direction) % Units.Length + Units.Length) % Units.Length;
+		if (class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+		{
+			TacticalController.bManuallySwitchedUnitsWhileVisualizerBusy = true;
+		}
 		if (TacticalController.Visualizer_SelectUnit(Units[Index]))
 		{
 			bLoggedNoneCanAct = false;
@@ -1032,6 +1127,89 @@ function int SelectGuestUnit(XComTacticalController TacticalController, int Dire
 	}
 	`log("Coop follower: the game refused to select any of" @ Units.Length @ "XCOM units", , 'X2TC');
 	return 0;
+}
+
+// 1.0.8: release any active follow-moving camera and unlock panning mid-move when Tab
+// cannot cycle to a different soldier (e.g. only 1 P2 soldier or all others walking).
+function BreakFollowCamera(XComTacticalController TacticalController)
+{
+	local X2Camera Cam;
+
+	if (`CAMERASTACK != none)
+	{
+		Cam = `CAMERASTACK.FindCameraWithTag('MovementFramingCamera');
+		if (X2Camera_FollowMovingUnit(Cam) != none)
+		{
+			`CAMERASTACK.RemoveCamera(Cam);
+		}
+	}
+	if (`XCOMVISUALIZATIONMGR != none)
+	{
+		`XCOMVISUALIZATIONMGR.HandleNewUnitSelection();
+	}
+	if (TacticalController != none && class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+	{
+		TacticalController.bManuallySwitchedUnitsWhileVisualizerBusy = true;
+	}
+}
+
+// 1.0.8: true while P1's XCOM/VIP action is animating in VisualizationTree or waiting in
+// the next few replay frames, so P2 does not click right as P1's camera yank triggers.
+function bool IsVisualizingPartnerAction()
+{
+	local X2TC_CoopSession Session;
+	local XComGameStateVisualizationMgr VisMgr;
+	local XComGameStateHistory History;
+	local XComGameState GameState;
+	local XComGameStateContext_Ability AbilityContext;
+	local XComGameState_Unit UnitState;
+	local array<X2Action> Nodes;
+	local int i, Frame, MaxFrame;
+
+	Session = class'X2TC_CoopSession'.static.FindGuestSession();
+	if (Session == none || !Session.OwnershipOn())
+	{
+		return false;
+	}
+	VisMgr = `XCOMVISUALIZATIONMGR;
+	History = `XCOMHISTORY;
+	if (VisMgr != none && VisMgr.VisualizationTree != none)
+	{
+		VisMgr.GetNodesOfType(VisMgr.VisualizationTree, class'X2Action', Nodes);
+		for (i = 0; i < Nodes.Length; i++)
+		{
+			if (Nodes[i] == none || Nodes[i].bCompleted)
+			{
+				continue;
+			}
+			AbilityContext = XComGameStateContext_Ability(Nodes[i].StateChangeContext);
+			if (AbilityContext == none || AbilityContext.InputContext.SourceObject.ObjectID <= 0)
+			{
+				continue;
+			}
+			UnitState = XComGameState_Unit(History.GetGameStateForObjectID(AbilityContext.InputContext.SourceObject.ObjectID));
+			if (UnitState != none && UnitState.GetTeam() == eTeam_XCom && !GuestMayControl(UnitState))
+			{
+				return true;
+			}
+		}
+	}
+	MaxFrame = Min(StepForwardStopFrame, CurrentHistoryFrame + 4);
+	for (Frame = CurrentHistoryFrame + 1; Frame <= MaxFrame; Frame++)
+	{
+		GameState = History.GetGameStateFromHistory(Frame);
+		AbilityContext = GameState != none ? XComGameStateContext_Ability(GameState.GetContext()) : none;
+		if (AbilityContext == none || AbilityContext.InputContext.SourceObject.ObjectID <= 0)
+		{
+			continue;
+		}
+		UnitState = XComGameState_Unit(History.GetGameStateForObjectID(AbilityContext.InputContext.SourceObject.ObjectID));
+		if (UnitState != none && UnitState.GetTeam() == eTeam_XCom && !GuestMayControl(UnitState))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 // For the guest's NEXT SOLDIER button (X2TC_CoopListener) and Tab.
@@ -1044,6 +1222,7 @@ function SelectNextGuestUnit()
 function SelectGuestUnitStep(int Direction)
 {
 	local XComTacticalController TacticalController;
+	local int BeforeID, AfterID;
 
 	TacticalController = XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	if (TacticalController == none || !bInputPhase)
@@ -1051,7 +1230,12 @@ function SelectGuestUnitStep(int Direction)
 		if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: soldier selection ignored (input phase=" $ bInputPhase $ ")", , 'X2TC');
 		return;
 	}
-	SelectGuestUnit(TacticalController, Direction);
+	BeforeID = TacticalController.GetActiveUnitStateRef().ObjectID;
+	AfterID = SelectGuestUnit(TacticalController, Direction);
+	if (AfterID <= 0 || AfterID == BeforeID)
+	{
+		BreakFollowCamera(TacticalController);
+	}
 }
 
 // True during the XCOM player's turn, as the replay last saw it (StepReplayForward sets
@@ -1076,6 +1260,7 @@ simulated function bool HandleSubmittedGameStateContext(XComGameStateContext Sub
 {
 	local XComGameStateContext_Ability AbilityContext;
 	local X2TC_CoopSession Session;
+	local XComTacticalController TacticalController;
 	local int FramesBefore;
 	local string AbilityKey;
 
@@ -1095,6 +1280,12 @@ simulated function bool HandleSubmittedGameStateContext(XComGameStateContext Sub
 		{
 			Session.SendGuestMove(AbilityContext.InputContext.MovementPaths[0].MovingUnitRef.ObjectID,
 				AbilityContext.InputContext.MovementPaths[0].MovementTiles, FramesBefore);
+			TacticalController = XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+			if (TacticalController != none)
+			{
+				bIsTutorialAllowingControls = false;
+				HidePathingUI(TacticalController);
+			}
 			return true; // as for abilities below
 		}
 		`log("Coop follower: captured a move but found no guest session", , 'X2TC');

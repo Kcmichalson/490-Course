@@ -133,7 +133,7 @@
 //  unit the game left in its old AI group).
 //---------------------------------------------------------------------------------------
 
-class X2TC_CoopSession extends Object dependson(UIDialogueBox, XGGameData, X2MPData_Common);
+class X2TC_CoopSession extends Object dependson(UIDialogueBox, XGGameData, X2MPData_Common, XComGameStateContext);
 
 const COOP_PORT = 7777;
 
@@ -141,8 +141,9 @@ const COOP_PORT = 7777;
 const CMD_PING = "X2TC_Ping";
 const CMD_PONG = "X2TC_Pong";
 const CMD_CONTENT_PART = "X2TC_ContentPart";
-const CONTENT_PART_CHARS = 300;
-const CONTENT_TIMEOUT_SECONDS = 10;
+const CONTENT_PART_CHARS = 180;     // short enough to fit one bunch even if a name needs 2 bytes a character
+const CONTENT_PARTS_PER_TICK = 3;   // content pieces sent per FastSend tick (0.2 s)
+const CONTENT_TIMEOUT_SECONDS = 10; // no new content piece for this long: give up
 const MAX_REMOTE_COMMAND_BYTES = 800;
 const CONTENT_DIFF_DIALOG_MAX = 5;
 const CMD_REQUEST_HISTORY = "X2TC_RequestHistory";
@@ -188,6 +189,7 @@ const HACK_METER_DONE_SECONDS = 15.0;   // 0.9.9, guest: the meter showed the ho
 const MISSION_END_DISCONNECT_SECONDS = 2;
 const MISSION_END_MAX_SECONDS = 60;
 const MOVE_RETRY_SECONDS = 10;             // host: how long a move may wait for an idle ruleset
+const GUEST_ORDER_TIMEOUT_SECONDS = 13.0;  // guest: a pending order with no result is dropped after this (longer than MOVE_RETRY_SECONDS)
 const HITCH_SECONDS = 1.5;                 // both: a poll gap longer than this is logged
 const FAST_SEND_SECONDS = 0.2;             // host: how often new frames are checked for sending
 // The guest's way back to the main menu (the game uses a shell map with XComShell when a
@@ -207,6 +209,15 @@ enum ECoopRole
 	eCoopRole_None,
 	eCoopRole_Host,
 	eCoopRole_Guest,
+};
+
+const MAX_QUEUED_GUEST_MOVES = 8; // 1.0.7: host FIFO queue cap for simultaneous client moves
+
+struct CoopPendingGuestMove
+{
+	var int UnitID;
+	var array<TTile> Tiles;
+	var int ReceivedSecond;
 };
 
 var ECoopRole Role;
@@ -246,15 +257,16 @@ var int HostTurnScanFrame;    // host: last frame checked for player-turn starts
 var int PartialsReceived;     // guest
 
 // Guest moves.
-var bool bMovePending;        // host: a guest move waiting to be applied
-var int PendingMoveUnitID;
-var array<TTile> PendingMoveTiles;
-var int PendingMoveSecond;     // host: Seconds when it arrived
+var bool bMovePending;        // host: one or more guest moves waiting to be applied
+var array<CoopPendingGuestMove> PendingGuestMoves; // 1.0.7: host FIFO queue for simultaneous moves
 var int MovesReceived;         // host
 var int MovesSent;             // guest
 var int LastGuestMoveUnitID;   // guest: the unit of the last move sent
 var TTile LastGuestMoveDest;   // 0.8.8, guest: that move's last tile
 var int LastOwnActionFrames;   // 0.9.4, guest: history frames when its last order was sent
+var array<int> GuestOrderUnitIDs;  // 1.0.7, guest: units with an order in flight
+var array<float> GuestOrderTimes;  // 1.0.7, guest: RealTimeSeconds when each was sent
+var array<int> GuestOrderFrames;   // 1.0.7, guest: history frames when each was sent
 var int DroppedMoveUnitID;     // 0.9.8, guest: a move the order guard dropped; its moving mark is cleared at the next poll
 var OnlineGameSearchResult PendingJoinInvite; // 0.9.8, guest: an invite waiting for the old 'Game' session to close
 var bool bJoinAfterDestroy;    // 0.9.8, guest: join PendingJoinInvite once that session is destroyed
@@ -309,7 +321,10 @@ var bool bGuestContentPartsSent; // guest: X2TC_ContentPart pieces sent
 var bool bWaitingForContent;   // both: waiting for X2TC_ContentPart pieces from the other PC
 var bool bContentCheckDone;    // both: all expected content pieces arrived and were compared
 var bool bPendingHistoryRequest; // host: history request arrived before the guest's last content piece
-var int ContentWaitStartSecond; // both: Seconds when content wait began
+var int ContentWaitStartSecond; // both: Seconds when content wait began or the last new piece arrived
+var string ContentSendList;   // both: this PC's content list, queued for sending in pieces
+var int ContentSendNext;      // both: index of the next queued piece to send
+var int ContentSendTotal;     // both: number of queued pieces (0 when nothing is queued)
 var int ExpectedOtherParts;    // both: total X2TC_ContentPart pieces expected from the other PC
 var array<string> OtherContentParts;
 var array<int> OtherContentPartSeen;
@@ -1088,6 +1103,11 @@ function bool IsPollRunning()
 // waiting for the one-second poll; the in-flight and latent checks still apply.
 function FastSend()
 {
+	// Queued mod-list pieces, a few per tick.
+	if (Role != eCoopRole_None && ContentSendNext < ContentSendTotal)
+	{
+		SendQueuedContentParts();
+	}
 	if (Role == eCoopRole_Host)
 	{
 		GetPacer().Feed(`XCOMNETMANAGER); // 0.9.1
@@ -2318,7 +2338,7 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 {
 	local XComGameStateNetworkManager NetworkMgr;
 	local array<byte> Params, Reply;
-	local int Number, HostPartCount, OtherPartCount;
+	local int Number, HostPartCount, OtherPartCount, TargetUnitID;
 	local string OtherVersion, Reason;
 
 	// The lag lines' commands (X2TC_CoopLagLog).
@@ -2456,14 +2476,25 @@ function OnRemoteCommand(string Command, array<byte> RawParams)
 	{
 		Params = RawParams;
 		Number = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+		TargetUnitID = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
 		Reason = class'XComGameStateNetworkManager'.static.GetCommandParam_String(Params);
-		if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop" @ RoleName() $ ": action result from the host:" @ (Number == 1 ? "applied" : "refused") $ "," @ Reason @ "(frames=" $ `XCOMHISTORY.GetNumGameStates() $ ")", , 'X2TC');
-		if (Role == eCoopRole_Guest && Number != 1)
+		if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop" @ RoleName() $ ": action result from the host:" @ (Number == 1 ? "applied" : "refused") $ "," @ Reason @ "(unit" @ TargetUnitID $ ", frames=" $ `XCOMHISTORY.GetNumGameStates() $ ")", , 'X2TC');
+		if (Role == eCoopRole_Guest)
 		{
-			ShowRefusal(Reason);
-			LastOwnActionTime = 0; // 0.9.8: no frame will come; the next order may go
+			if (Number != 1)
+			{
+				// Refused: no frames or MoveEnd will arrive, so release this soldier right away.
+				ClearGuestPendingUnit(TargetUnitID);
+				ShowRefusal(Reason);
+				LastOwnActionTime = 0; // 0.9.8: no frame will come; the next order may go
+				ClearMovingMark(TargetUnitID > 0 ? TargetUnitID : LastGuestMoveUnitID);
+			}
+			else if (!class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_SIMULTANEOUS))
+			{
+				// Switch off: the pre-1.0.7 behaviour (release on the host's answer).
+				ClearMovingMark(TargetUnitID > 0 ? TargetUnitID : LastGuestMoveUnitID);
+			}
 		}
-		ClearGuestUnitMoving();
 		return;
 	}
 
@@ -2628,6 +2659,9 @@ function ResetContentState()
 	bContentCheckDone = false;
 	bPendingHistoryRequest = false;
 	ContentWaitStartSecond = 0;
+	ContentSendList = "";
+	ContentSendNext = 0;
+	ContentSendTotal = 0;
 	ExpectedOtherParts = 0;
 	OtherContentParts.Length = 0;
 	OtherContentPartSeen.Length = 0;
@@ -2667,29 +2701,66 @@ function InitExpectedContentParts(int TotalParts)
 	}
 }
 
+// Queues this PC's content list in pieces and sends the first few now; FastSend sends
+// the rest, CONTENT_PARTS_PER_TICK at a time, so a long list never goes out in one tick.
 function bool SendContentParts(XComGameStateNetworkManager NetworkMgr)
 {
-	local string LocalList, PartText;
-	local int i, TotalParts;
+	ContentSendList = ContentList();
+	ContentSendTotal = ContentPartCount(ContentSendList);
+	ContentSendNext = 0;
+	`log("Coop" @ RoleName() $ ": sending" @ ContentSendTotal @ "content part(s) (" $ Len(ContentSendList) @ "chars," @ CONTENT_PARTS_PER_TICK @ "per tick)", , 'X2TC');
+	return SendQueuedContentParts(NetworkMgr);
+}
+
+function bool SendQueuedContentParts(optional XComGameStateNetworkManager NetworkMgr)
+{
+	local string PartText;
+	local int Sent;
 	local array<byte> Params;
 
-	LocalList = ContentList();
-	TotalParts = ContentPartCount(LocalList);
-	for (i = 0; i < TotalParts; i++)
+	while (ContentSendNext < ContentSendTotal && Sent < CONTENT_PARTS_PER_TICK)
 	{
-		PartText = Mid(LocalList, i * CONTENT_PART_CHARS, CONTENT_PART_CHARS);
+		PartText = Mid(ContentSendList, ContentSendNext * CONTENT_PART_CHARS, CONTENT_PART_CHARS);
 		Params.Length = 0;
-		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(i, Params);
-		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(TotalParts, Params);
+		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(ContentSendNext, Params);
+		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(ContentSendTotal, Params);
 		class'XComGameStateNetworkManager'.static.AddCommandParam_String(PartText, Params);
 		if (!SendCoopCommand(CMD_CONTENT_PART, Params, NetworkMgr))
 		{
-			`log("Coop" @ RoleName() $ ": failed to send content part" @ (i + 1) @ "of" @ TotalParts, , 'X2TC');
+			OnContentSendFailed();
 			return false;
 		}
+		ContentSendNext++;
+		Sent++;
 	}
-	`log("Coop" @ RoleName() $ ": sent" @ TotalParts @ "content part(s) (" $ Len(LocalList) @ "chars)", , 'X2TC');
+	if (Sent > 0 && ContentSendNext >= ContentSendTotal)
+	{
+		`log("Coop" @ RoleName() $ ": sent" @ ContentSendTotal @ "content part(s)", , 'X2TC');
+	}
 	return true;
+}
+
+// A piece could not be sent (no network manager, or the size guard refused it). Stop
+// here instead of waiting: the other PC stops getting pieces and times out on its side.
+function OnContentSendFailed()
+{
+	`log("Coop" @ RoleName() $ ": CONTENT SEND FAILED at part" @ (ContentSendNext + 1) @ "of" @ ContentSendTotal $ "; not joining", , 'X2TC');
+	ContentSendTotal = 0;
+	ContentSendNext = 0;
+	bWaitingForContent = false;
+	bContentCheckDone = true;
+	bContentMismatch = true;
+	bPendingHistoryRequest = false;
+	if (Role == eCoopRole_Guest)
+	{
+		CancelGuestConnect("mod list could not be sent");
+		ShowGuestMessage("CO-OP: MOD CHECK FAILED", "This PC couldn't send its mod list to the host. Join again; if it keeps happening, send both Launch.log files.");
+	}
+	else if (Role == eCoopRole_Host)
+	{
+		class'X2TC_CoopStatus'.static.Show("mod check failed", true);
+		ShowGuestMessage("CO-OP: MOD CHECK FAILED", "This PC couldn't send its mod list to the partner. The mission history was not sent.");
+	}
 }
 
 function ReceiveContentPart(array<byte> RawParams)
@@ -2719,6 +2790,10 @@ function ReceiveContentPart(array<byte> RawParams)
 	{
 		`log("Coop" @ RoleName() $ ": ignored content part" @ PartIndex @ "with total" @ TotalParts @ "(expected" @ ExpectedOtherParts $ ")", , 'X2TC');
 		return;
+	}
+	if (OtherContentPartSeen[PartIndex] == 0)
+	{
+		ContentWaitStartSecond = Seconds; // the timeout counts from the last new piece
 	}
 	OtherContentParts[PartIndex] = PartText;
 	OtherContentPartSeen[PartIndex] = 1;
@@ -2815,15 +2890,15 @@ function OnContentCheckTimeout()
 	ReceivedCount = ReceivedContentPartsCount();
 	if (Role == eCoopRole_Guest)
 	{
-		`log("Coop guest: CONTENT TIMEOUT: received" @ ReceivedCount @ "of" @ ExpectedOtherParts @ "content parts after" @ CONTENT_TIMEOUT_SECONDS $ "s; not joining", , 'X2TC');
+		`log("Coop guest: CONTENT TIMEOUT: received" @ ReceivedCount @ "of" @ ExpectedOtherParts @ "content parts, none new for" @ CONTENT_TIMEOUT_SECONDS $ "s; not joining", , 'X2TC');
 		CancelGuestConnect("mod check timed out");
-		ShowGuestMessage("CO-OP: MOD CHECK TIMED OUT", "Only" @ ReceivedCount @ "of" @ ExpectedOtherParts @ "mod-list parts arrived from the host within" @ CONTENT_TIMEOUT_SECONDS @ "seconds. Check the connection and join again.");
+		ShowGuestMessage("CO-OP: MOD CHECK TIMED OUT", "Only" @ ReceivedCount @ "of" @ ExpectedOtherParts @ "mod-list parts arrived from the host; nothing new came for" @ CONTENT_TIMEOUT_SECONDS @ "seconds. Check the connection and join again.");
 	}
 	else if (Role == eCoopRole_Host)
 	{
-		`log("Coop host: CONTENT TIMEOUT: received" @ ReceivedCount @ "of" @ ExpectedOtherParts @ "content parts after" @ CONTENT_TIMEOUT_SECONDS $ "s; the history will not be sent", , 'X2TC');
+		`log("Coop host: CONTENT TIMEOUT: received" @ ReceivedCount @ "of" @ ExpectedOtherParts @ "content parts, none new for" @ CONTENT_TIMEOUT_SECONDS $ "s; the history will not be sent", , 'X2TC');
 		class'X2TC_CoopStatus'.static.Show("partner mod check timed out", true);
-		ShowGuestMessage("CO-OP: MOD CHECK TIMED OUT", "Only" @ ReceivedCount @ "of" @ ExpectedOtherParts @ "mod-list parts arrived from the partner within" @ CONTENT_TIMEOUT_SECONDS @ "seconds. The mission history was not sent.");
+		ShowGuestMessage("CO-OP: MOD CHECK TIMED OUT", "Only" @ ReceivedCount @ "of" @ ExpectedOtherParts @ "mod-list parts arrived from the partner; nothing new came for" @ CONTENT_TIMEOUT_SECONDS @ "seconds. The mission history was not sent.");
 	}
 }
 
@@ -3036,6 +3111,9 @@ function OnGuestLeaveDialog(name eAction)
 function OnGuestMissionEnd(int Frame)
 {
 	local array<byte> NoParams;
+	local XComPlayerController PC;
+	local XComPresentationLayer Pres;
+	local X2TC_CoopSquadScreen SquadScreen;
 
 	if (bMissionEnded)
 	{
@@ -3044,6 +3122,7 @@ function OnGuestMissionEnd(int Frame)
 	bMissionEnded = true;
 	MissionEndFrame = Frame;
 	`log("Coop mission end (guest): end-of-battle frame" @ Frame $ "," @ MissionResultText() @ "(history frames=" $ `XCOMHISTORY.GetNumGameStates() $ ", connections=" $ `XCOMNETMANAGER.Connections.Length $ ")", , 'X2TC');
+	class'X2TC_CoopTurnUI'.static.SyncCameraCheckbox();
 	class'X2TC_CoopTurnUI'.static.SetStatusText("");
 	if (ShownBannerText != "")
 	{
@@ -3051,11 +3130,28 @@ function OnGuestMissionEnd(int Frame)
 		ShownBannerText = "";
 		class'X2TC_CoopTurnUI'.static.HideBanner();
 	}
-	// Tell the host the dialog is up, so it can close the session now.
+	// Tell the host the mission-end screen is up, so it can close the session now.
 	NoParams.Length = 0;
 	if (`XCOMNETMANAGER.Connections.Length > 0)
 	{
 		SendCoopCommand(CMD_MISSION_END_SHOWN, NoParams);
+	}
+	SquadScreen = class'X2TC_CoopSquadScreen'.static.FindOpen();
+	if (SquadScreen != none)
+	{
+		SquadScreen.CloseScreen();
+	}
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	Pres = PC != none ? XComPresentationLayer(PC.Pres) : none;
+	if (Pres != none)
+	{
+		Pres.UIMissionSummaryScreen();
+		if (Pres.m_kMissionSummary != none)
+		{
+			bMissionDialogShown = true;
+			`log("Coop mission end (guest): opened vanilla UIMissionSummary", , 'X2TC');
+			return;
+		}
 	}
 	ShowGuestLeaveDialog("CO-OP: MISSION OVER", MissionResultText() $ ". Returning to main menu.");
 }
@@ -3349,6 +3445,7 @@ function TearDown(string Why, bool bQuietNetwork)
 	}
 	ReleaseNetworkData(Why, false);
 	DestroySteamGame(Why);
+	class'X2TC_CoopTurnUI'.static.SyncCameraCheckbox();
 	class'X2TC_CoopCatchUp'.static.Restore(Why);
 	ResetSession();
 }
@@ -3420,7 +3517,7 @@ static function LogNetDiagnostics(string Why)
 	Engine = `XENGINE;
 	`log("Coop diagnostics (" $ Why $ "): engine multiplayer game=" $ (Engine != none && Engine.IsMultiPlayerGame())
 		@ "net mode=" $ (World != none ? string(World.NetMode) : "none")
-		@ "follow-camera override has run=" $ class'X2TC_CoopFixes'.static.CameraOverrideRan(), , 'X2TC');
+		@ "class overrides=0", , 'X2TC');
 }
 
 // True if this guest's follower replaced the stock replay manager.
@@ -3490,7 +3587,9 @@ function ScrubReplayVisuals(int FromFrame, int ToFrame)
 	local XComGameStateHistory History;
 	local XComGameState GameState;
 	local XComGameStateContext_ChangeContainer ChangeContext;
+	local delegate<XComGameStateContext.BuildVisualizationDelegate> EmptyBuildFn;
 	local int Frame;
+	local bool bHadFn;
 
 	History = `XCOMHISTORY;
 	for (Frame = Max(FromFrame, 0); Frame <= ToFrame && Frame < History.GetNumGameStates(); Frame++)
@@ -3501,23 +3600,31 @@ function ScrubReplayVisuals(int FromFrame, int ToFrame)
 			continue;
 		}
 		ChangeContext = XComGameStateContext_ChangeContainer(GameState.GetContext());
-		if (ChangeContext == none || ChangeContext.BuildVisualizationFn == none)
+		if (ChangeContext == none)
 		{
 			continue;
 		}
+		bHadFn = (ChangeContext.BuildVisualizationFn != none
+			|| ChangeContext.PreBuildVisualizationFn.Length > 0
+			|| ChangeContext.PostBuildVisualizationFn.Length > 0);
 		if (IsUnbuildableVisual(ChangeContext.ChangeInfo))
 		{
 			if (class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_REPLAY_VISUALS))
 			{
-				ChangeContext.BuildVisualizationFn = none;
-				`log("Coop guest: frame" @ Frame @ "\"" $ ChangeContext.ChangeInfo $ "\": visualization function removed (it can't be found on this PC)", , 'X2TC');
+				ChangeContext.BuildVisualizationFn = EmptyBuildFn;
+				ChangeContext.PreBuildVisualizationFn.Length = 0;
+				ChangeContext.PostBuildVisualizationFn.Length = 0;
+				if (bHadFn)
+				{
+					`log("Coop guest: frame" @ Frame @ "\"" $ ChangeContext.ChangeInfo $ "\": visualization function removed (it can't be found on this PC)", , 'X2TC');
+				}
 			}
-			else
+			else if (bHadFn)
 			{
 				`log("Coop guest: frame" @ Frame @ "\"" $ ChangeContext.ChangeInfo $ "\": known to crash this PC, kept because the fix is off", , 'X2TC');
 			}
 		}
-		else
+		else if (ChangeContext.BuildVisualizationFn != none)
 		{
 			`log("Coop guest: frame" @ Frame @ "change container \"" $ ChangeContext.ChangeInfo $ "\" has a visualization function (kept)", , 'X2TC');
 		}
@@ -3839,6 +3946,7 @@ function HostEndSession(string Why)
 		class'X2TC_CoopTurnUI'.static.HideBanner();
 	}
 	class'X2TC_CoopTurnUI'.static.SetStatusText("");
+	class'X2TC_CoopTurnUI'.static.SyncCameraCheckbox();
 	// As the guest's LEAVE does: the game's own connection-error handling stays out.
 	TearDown("host session closed", true);
 	`log("Coop mission end (host): session closed; HOST works again in the next mission", , 'X2TC');
@@ -3987,6 +4095,7 @@ function HostPartnerGone()
 		bGuestFollowing = false;
 		bPartialInFlight = false;
 		bMovePending = false;
+		PendingGuestMoves.Length = 0;
 		bAbilityPending = false;
 		// The contexts sent so far point into this map; release them now (the server
 		// stays up). Without this, leaving the map afterwards crashed.
@@ -4032,12 +4141,138 @@ function LogHitch()
 	LastPollRealTime = Now;
 }
 
-// 0.9.4, guest: true while its last order (move or ability) has no result from the host
-// yet (no new frame since it was sent), for up to 15 s. A click in that time was the
-// double move (a repeat 4.2 s later got past the 3 s check) or a queued
-// action on a target that's gone; it's dropped, not sent.
+// 1.0.7 / 1.0.8, guest: drop expired or replayed per-unit pending order entries,
+// clearing stale m_bIsMoving only if the unit is no longer being visualized.
+function PruneGuestPendingOrders()
+{
+	local X2TC_CoopReplayMgr Follower;
+	local XComGameState_Unit UnitState;
+	local XGUnit UnitVisualizer;
+	local float Now;
+	local int ReplayFrame, i;
+	local bool bExpired, bStepped;
+
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	Follower = class'X2TC_CoopReplayMgr'.static.FindFollower();
+	ReplayFrame = Follower != none ? Follower.CurrentHistoryFrame : `XCOMHISTORY.GetNumGameStates();
+	for (i = GuestOrderUnitIDs.Length - 1; i >= 0; i--)
+	{
+		bExpired = (GuestOrderTimes[i] <= 0 || Now - GuestOrderTimes[i] > GUEST_ORDER_TIMEOUT_SECONDS || Now < GuestOrderTimes[i]);
+		bStepped = ReplayedUnitAction(GuestOrderUnitIDs[i], GuestOrderFrames[i], ReplayFrame);
+		if (bExpired || bStepped)
+		{
+			UnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(GuestOrderUnitIDs[i]));
+			UnitVisualizer = UnitState != none ? XGUnit(UnitState.GetVisualizer()) : none;
+			if (UnitVisualizer != none && UnitVisualizer.m_bIsMoving
+				&& (`XCOMVISUALIZATIONMGR == none || !`XCOMVISUALIZATIONMGR.IsActorBeingVisualized(UnitVisualizer)))
+			{
+				ClearMovingMark(GuestOrderUnitIDs[i]);
+			}
+			GuestOrderUnitIDs.Remove(i, 1);
+			GuestOrderTimes.Remove(i, 1);
+			GuestOrderFrames.Remove(i, 1);
+		}
+	}
+}
+
+// Guest: true if a frame from FromFrame up to ToFrame (the replay's current frame) is an
+// ability (a move included) whose source is this unit, i.e. the host played its order.
+// Another unit's frame doesn't count: under simultaneous moves it can arrive first.
+function bool ReplayedUnitAction(int UnitID, int FromFrame, int ToFrame)
+{
+	local XComGameStateHistory History;
+	local XComGameState GameState;
+	local XComGameStateContext_Ability AbilityContext;
+	local int Frame, LastFrame;
+
+	History = `XCOMHISTORY;
+	LastFrame = Min(ToFrame, History.GetNumGameStates() - 1);
+	LastFrame = Min(LastFrame, FromFrame + 200);
+	for (Frame = Max(FromFrame, 0); Frame <= LastFrame; Frame++)
+	{
+		GameState = History.GetGameStateFromHistory(Frame);
+		AbilityContext = GameState != none ? XComGameStateContext_Ability(GameState.GetContext()) : none;
+		if (AbilityContext != none && AbilityContext.InputContext.SourceObject.ObjectID == UnitID)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+function bool IsGuestUnitPending(int UnitID)
+{
+	if (UnitID <= 0)
+	{
+		return false;
+	}
+	PruneGuestPendingOrders();
+	return GuestOrderUnitIDs.Find(UnitID) != INDEX_NONE;
+}
+
+function RecordGuestOrder(int UnitID, int FramesNow)
+{
+	local int Index;
+	local float Now;
+
+	if (UnitID <= 0)
+	{
+		return;
+	}
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	Index = GuestOrderUnitIDs.Find(UnitID);
+	if (Index != INDEX_NONE)
+	{
+		GuestOrderTimes[Index] = Now;
+		GuestOrderFrames[Index] = FramesNow;
+		return;
+	}
+	GuestOrderUnitIDs.AddItem(UnitID);
+	GuestOrderTimes.AddItem(Now);
+	GuestOrderFrames.AddItem(FramesNow);
+}
+
+function ClearGuestPendingUnit(int UnitID)
+{
+	local int Index;
+
+	if (UnitID <= 0)
+	{
+		return;
+	}
+	Index = GuestOrderUnitIDs.Find(UnitID);
+	if (Index != INDEX_NONE)
+	{
+		GuestOrderUnitIDs.Remove(Index, 1);
+		GuestOrderTimes.Remove(Index, 1);
+		GuestOrderFrames.Remove(Index, 1);
+	}
+}
+
+// 0.9.4 / 1.0.7 / 1.0.8, guest: when FIX_SIMULTANEOUS is on, blocks duplicate orders
+// on the same unit (whether pending or still visualizing) while letting the guest move others.
 function bool GuestOrderPending(string What, int UnitID)
 {
+	local XComGameState_Unit UnitState;
+	local XGUnit UnitVisualizer;
+
+	if (class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_SIMULTANEOUS))
+	{
+		if (IsGuestUnitPending(UnitID))
+		{
+			`log("Coop guest:" @ What @ "for unit" @ UnitID @ "not sent: unit" @ UnitID @ "still has an order pending", , 'X2TC');
+			class'X2TC_CoopStatus'.static.Show("waiting for the host on unit" @ UnitID, true);
+			return true;
+		}
+		UnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID));
+		UnitVisualizer = UnitState != none ? XGUnit(UnitState.GetVisualizer()) : none;
+		if (UnitVisualizer != none && `XCOMVISUALIZATIONMGR != none && `XCOMVISUALIZATIONMGR.IsActorBeingVisualized(UnitVisualizer))
+		{
+			`log("Coop guest:" @ What @ "for unit" @ UnitID @ "not sent: unit" @ UnitID @ "is still animating", , 'X2TC');
+			return true;
+		}
+		return false;
+	}
 	// 0.9.8: 8 s (was 15): an order the host applied with no new frame held the
 	// partner's next order that long. The clock restarts with each map, hence <= 0 too.
 	if (LastOwnActionTime <= 0 || class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - LastOwnActionTime > 8.0
@@ -4073,6 +4308,7 @@ function SendGuestMove(int UnitID, array<TTile> Tiles, int FramesNow)
 		&& Tiles[Tiles.Length - 1] == LastGuestMoveDest)
 	{
 		`log("Coop guest: the same move again within 3 s (unit" @ UnitID $ "); not sent", , 'X2TC');
+		DroppedMoveUnitID = UnitID;
 		return;
 	}
 	if (Tiles.Length > 0)
@@ -4084,11 +4320,12 @@ function SendGuestMove(int UnitID, array<TTile> Tiles, int FramesNow)
 	AddTileParams(Tiles, Params);
 	if (!SendCoopCommand(CMD_GUEST_MOVE, Params))
 	{
-		ClearMovingMark(UnitID);
+		DroppedMoveUnitID = UnitID; // the mark is set after this returns; the next poll clears it
 		class'X2TC_CoopStatus'.static.Show("move too large to send", true);
 		return;
 	}
 	ClearReadySent();
+	RecordGuestOrder(UnitID, FramesNow);
 	LastOwnActionUnitID = UnitID;
 	LastOwnActionTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	LastOwnActionFrames = FramesNow;
@@ -4647,6 +4884,7 @@ function SendGuestAbility(XComGameStateContext_Ability AbilityContext, int Frame
 		return;
 	}
 	ClearReadySent();
+	RecordGuestOrder(AbilityContext.InputContext.SourceObject.ObjectID, FramesNow);
 	LastOwnActionUnitID = AbilityContext.InputContext.SourceObject.ObjectID;
 	LastOwnActionTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	LastOwnActionFrames = FramesNow;
@@ -4658,16 +4896,17 @@ function SendGuestAbility(XComGameStateContext_Ability AbilityContext, int Frame
 function ReceiveGuestAbility(array<byte> RawParams)
 {
 	local array<byte> Params;
-	local int i, Count;
+	local int i, Count, SrcUnitID;
 	local vector Loc;
 
+	Params = RawParams;
 	if (bAbilityPending)
 	{
-		SendMoveResult(false, "another guest ability is still waiting");
+		class'XComGameStateNetworkManager'.static.GetCommandParam_String(Params);
+		SrcUnitID = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+		SendMoveResult(false, "another guest ability is still waiting", SrcUnitID);
 		return;
 	}
-
-	Params = RawParams;
 	PendingAbilityName = name(class'XComGameStateNetworkManager'.static.GetCommandParam_String(Params));
 	PendingAbilitySourceID = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
 	PendingAbilityTargetID = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
@@ -4826,7 +5065,7 @@ function TryApplyGuestAbility()
 	if (class'XComGameStateContext_Ability'.static.ActivateAbility(Action, TargetIndex, PendingAbilityLocations, none, UsePath))
 	{
 		if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host: guest ability" @ AbilitiesReceived @ PendingAbilityName @ "applied (unit" @ PendingAbilitySourceID $ ", target index" @ TargetIndex $ ", waited" @ (Seconds - PendingAbilitySecond) $ "s), frames" @ FramesBefore @ "->" @ `XCOMHISTORY.GetNumGameStates(), , 'X2TC');
-		SendMoveResult(true, string(PendingAbilityName) @ "unit" @ PendingAbilitySourceID);
+		SendMoveResult(true, string(PendingAbilityName) @ "unit" @ PendingAbilitySourceID, PendingAbilitySourceID);
 		HostMaybeSendPartial(`XCOMNETMANAGER); // don't wait for the next poll
 		ShowBanner("P2's" @ PendingAbilityName @ "unit" @ PendingAbilitySourceID);
 		HostLookAtPartnerAbility(PendingAbilityName, PendingAbilitySourceID);
@@ -4834,7 +5073,7 @@ function TryApplyGuestAbility()
 	else
 	{
 		`log("Coop host: guest ability" @ AbilitiesReceived @ PendingAbilityName @ "not applied: ActivateAbility returned false", , 'X2TC');
-		SendMoveResult(false, string(PendingAbilityName) $ ": ActivateAbility returned false");
+		SendMoveResult(false, string(PendingAbilityName) $ ": ActivateAbility returned false", PendingAbilitySourceID);
 	}
 }
 
@@ -4843,15 +5082,15 @@ function TryApplyGuestAbility()
 // returns early for IsPlayerControlled, Highlander L761-811), and abilities that skip
 // exit cover get no framing camera at all (X2Action_ExitCover). In co-op the host isn't
 // looking at the partner's soldier (its camera didn't go to the partner's Overdrive), so
-// for those abilities look at it for 1.5 s. Fix
-// switch: "Camera: host looks at the partner's actions".
+// for those abilities look at it for 1.5 s.
 function HostLookAtPartnerAbility(name AbilityName, int SourceUnitID)
 {
 	local X2AbilityTemplate Template;
 	local XComGameState_Unit UnitState;
 	local X2Camera_LookAtActorTimed LookAtCamera;
 
-	if (!class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_PARTNER_LOOKAT))
+	if (!class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_PARTNER_LOOKAT)
+		|| !class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_WATCHER_CAMERA))
 	{
 		return;
 	}
@@ -4876,37 +5115,73 @@ function RefuseGuestAbility(string Reason)
 {
 	bAbilityPending = false;
 	`log("Coop host: guest ability" @ AbilitiesReceived @ PendingAbilityName @ "refused:" @ Reason, , 'X2TC');
-	SendMoveResult(false, string(PendingAbilityName) $ ":" @ Reason);
+	SendMoveResult(false, string(PendingAbilityName) $ ":" @ Reason, PendingAbilitySourceID);
 }
 
-// Host: a guest move arrived; keep it and try to apply it.
+// Host: a guest move arrived; queue it (FIFO when simultaneous moves are on) and try to apply.
 function ReceiveGuestMove(array<byte> RawParams)
 {
 	local array<byte> Params;
+	local CoopPendingGuestMove MoveOrder;
 
-	if (bMovePending)
+	Params = RawParams;
+	MoveOrder.UnitID = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
+	GetTileParams(Params, MoveOrder.Tiles);
+	MoveOrder.ReceivedSecond = Seconds;
+
+	if (!class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_SIMULTANEOUS) && PendingGuestMoves.Length > 0)
 	{
-		SendMoveResult(false, "another guest move is still waiting");
+		SendMoveResult(false, "another guest move is still waiting", MoveOrder.UnitID);
+		return;
+	}
+	if (PendingGuestMoves.Length >= MAX_QUEUED_GUEST_MOVES)
+	{
+		SendMoveResult(false, "move queue full", MoveOrder.UnitID);
 		return;
 	}
 
-	Params = RawParams;
-	PendingMoveUnitID = class'XComGameStateNetworkManager'.static.GetCommandParam_Int(Params);
-	GetTileParams(Params, PendingMoveTiles);
-
 	MovesReceived++;
+	PendingGuestMoves.AddItem(MoveOrder);
 	bMovePending = true;
-	PendingMoveSecond = Seconds;
-	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host: guest move" @ MovesReceived @ "received (unit" @ PendingMoveUnitID $ "," @ PendingMoveTiles.Length @ "tiles)", , 'X2TC');
+	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host: guest move" @ MovesReceived @ "received (unit" @ MoveOrder.UnitID $ "," @ MoveOrder.Tiles.Length @ "tiles, queue=" $ PendingGuestMoves.Length $ ")", , 'X2TC');
 	ClearGuestReady("the partner acted again");
 	TryApplyGuestMove();
 }
 
-// Host: apply the pending guest move through the controller's own move
-// function (XComTacticalController.GameStateMoveUnit L1249-1345, what the host's clicks
-// use), if it's XCOM's turn and nothing is busy; waits up to MOVE_RETRY_SECONDS.
+// Host: true when a non-blocking simultaneous move cannot be submitted yet.
+function string HostMoveBusyReason(XGUnit UnitVisualizer)
+{
+	local X2TacticalGameRuleset Rules;
+
+	if (!class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_SIMULTANEOUS))
+	{
+		return HostBusyReason();
+	}
+	Rules = `TACTICALRULES;
+	if (Rules == none)
+	{
+		return "no tactical ruleset";
+	}
+	if (Rules.BuildingLatentGameState)
+	{
+		return "ruleset building a game state";
+	}
+	if (`XCOMVISUALIZATIONMGR != none && `XCOMVISUALIZATIONMGR.VisualizerBlockingAbilityActivation())
+	{
+		return "visualizer blocking ability activation";
+	}
+	if (UnitVisualizer != none && `XCOMVISUALIZATIONMGR != none && `XCOMVISUALIZATIONMGR.IsActorBeingVisualized(UnitVisualizer))
+	{
+		return "unit still moving";
+	}
+	return "";
+}
+
+// Host: apply queued guest moves through GameStateMoveUnit (same as host clicks;
+// SetVisualizationOrderIndependent(true) lets parallel moves run together).
 function TryApplyGuestMove()
 {
+	local CoopPendingGuestMove MoveOrder;
 	local XComGameState_Unit UnitState;
 	local XComTacticalController TacticalController;
 	local XGUnit UnitVisualizer;
@@ -4916,69 +5191,84 @@ function TryApplyGuestMove()
 	local int FramesBefore;
 	local TTile Destination;
 
-	UnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(PendingMoveUnitID));
-	Refusal = GuestOrderRefusal(UnitState, PendingMoveUnitID);
-	if (Refusal != "")
+	while (PendingGuestMoves.Length > 0)
 	{
-		RefuseGuestMove(Refusal);
-		return;
-	}
-	if (PendingMoveTiles.Length == 1)
-	{
-		// A destination only (the guest's M key, X2TC_CoopInput): the host builds the path
-		// with the game's path solver, limited to the unit's range (X2PathSolver.BuildPath
-		// L77, as the AI does, X2AIBTDefaultActions.uc L1250).
-		Destination = PendingMoveTiles[0];
-		PendingMoveTiles.Length = 0;
-		if (!class'X2PathSolver'.static.BuildPath(UnitState, UnitState.TileLocation, Destination, PendingMoveTiles, true) || PendingMoveTiles.Length < 2)
+		MoveOrder = PendingGuestMoves[0];
+		UnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(MoveOrder.UnitID));
+		Refusal = GuestOrderRefusal(UnitState, MoveOrder.UnitID);
+		if (Refusal != "")
 		{
-			RefuseGuestMove("no path in range to tile" @ class'X2TC_CoopReplayMgr'.static.TileText(Destination));
+			PendingGuestMoves.Remove(0, 1);
+			bMovePending = PendingGuestMoves.Length > 0;
+			RefuseGuestMove(Refusal, MoveOrder.UnitID);
+			continue;
+		}
+		if (MoveOrder.Tiles.Length == 1)
+		{
+			Destination = MoveOrder.Tiles[0];
+			MoveOrder.Tiles.Length = 0;
+			if (!class'X2PathSolver'.static.BuildPath(UnitState, UnitState.TileLocation, Destination, MoveOrder.Tiles, true) || MoveOrder.Tiles.Length < 2)
+			{
+				PendingGuestMoves.Remove(0, 1);
+				bMovePending = PendingGuestMoves.Length > 0;
+				RefuseGuestMove("no path in range to tile" @ class'X2TC_CoopReplayMgr'.static.TileText(Destination), MoveOrder.UnitID);
+				continue;
+			}
+			PendingGuestMoves[0] = MoveOrder;
+			`log("Coop host: built a path of" @ MoveOrder.Tiles.Length @ "tiles to" @ class'X2TC_CoopReplayMgr'.static.TileText(Destination), , 'X2TC');
+		}
+		if (MoveOrder.Tiles.Length < 2)
+		{
+			PendingGuestMoves.Remove(0, 1);
+			bMovePending = PendingGuestMoves.Length > 0;
+			RefuseGuestMove("path has fewer than 2 tiles", MoveOrder.UnitID);
+			continue;
+		}
+
+		UnitVisualizer = XGUnit(UnitState.GetVisualizer());
+		BusyReason = HostMoveBusyReason(UnitVisualizer);
+		if (BusyReason != "")
+		{
+			if (Seconds - MoveOrder.ReceivedSecond >= MOVE_RETRY_SECONDS)
+			{
+				PendingGuestMoves.Remove(0, 1);
+				bMovePending = PendingGuestMoves.Length > 0;
+				RefuseGuestMove("still busy after" @ MOVE_RETRY_SECONDS $ "s (" $ BusyReason $ ")", MoveOrder.UnitID);
+				continue;
+			}
 			return;
 		}
-		`log("Coop host: built a path of" @ PendingMoveTiles.Length @ "tiles to" @ class'X2TC_CoopReplayMgr'.static.TileText(Destination), , 'X2TC');
-	}
-	if (PendingMoveTiles.Length < 2)
-	{
-		RefuseGuestMove("path has fewer than 2 tiles");
-		return;
-	}
 
-	BusyReason = HostBusyReason();
-	if (BusyReason != "")
-	{
-		if (Seconds - PendingMoveSecond >= MOVE_RETRY_SECONDS)
+		TacticalController = XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+		if (TacticalController == none || UnitVisualizer == none)
 		{
-			RefuseGuestMove("still busy after" @ MOVE_RETRY_SECONDS $ "s (" $ BusyReason $ ")");
+			PendingGuestMoves.Remove(0, 1);
+			bMovePending = PendingGuestMoves.Length > 0;
+			RefuseGuestMove("no tactical controller or unit visualizer", MoveOrder.UnitID);
+			continue;
 		}
-		return;
-	}
 
-	TacticalController = XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
-	UnitVisualizer = XGUnit(UnitState.GetVisualizer());
-	if (TacticalController == none || UnitVisualizer == none)
-	{
-		RefuseGuestMove("no tactical controller or unit visualizer");
-		return;
-	}
+		Paths.Length = 0;
+		Path.MovingUnitRef = UnitState.GetReference();
+		Path.MovementTiles = MoveOrder.Tiles;
+		Paths.AddItem(Path);
+		AddAttachedUnitPaths(UnitState, MoveOrder.Tiles, Paths);
 
-	Path.MovingUnitRef = UnitState.GetReference();
-	Path.MovementTiles = PendingMoveTiles;
-	Paths.AddItem(Path);
-	AddAttachedUnitPaths(UnitState, PendingMoveTiles, Paths);
-
-	FramesBefore = `XCOMHISTORY.GetNumGameStates();
-	bMovePending = false;
-	if (TacticalController.GameStateMoveUnit(UnitVisualizer, Paths))
-	{
-		if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host: guest move" @ MovesReceived @ "applied (unit" @ PendingMoveUnitID $ ", waited" @ (Seconds - PendingMoveSecond) $ "s), frames" @ FramesBefore @ "->" @ `XCOMHISTORY.GetNumGameStates(), , 'X2TC');
-		SendMoveResult(true, "unit" @ PendingMoveUnitID);
-		HostMaybeSendPartial(`XCOMNETMANAGER); // don't wait for the next poll
-		ShowBanner("P2's move, unit" @ PendingMoveUnitID);
-	}
-	else
-	{
-		`log("Coop host: guest move" @ MovesReceived @ "not applied: GameStateMoveUnit returned false", , 'X2TC');
-		SendMoveResult(false, "GameStateMoveUnit returned false");
+		PendingGuestMoves.Remove(0, 1);
+		bMovePending = PendingGuestMoves.Length > 0;
+		FramesBefore = `XCOMHISTORY.GetNumGameStates();
+		if (TacticalController.GameStateMoveUnit(UnitVisualizer, Paths))
+		{
+			if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host: guest move" @ MovesReceived @ "applied (unit" @ MoveOrder.UnitID $ ", waited" @ (Seconds - MoveOrder.ReceivedSecond) $ "s), frames" @ FramesBefore @ "->" @ `XCOMHISTORY.GetNumGameStates(), , 'X2TC');
+			SendMoveResult(true, "unit" @ MoveOrder.UnitID, MoveOrder.UnitID);
+			HostMaybeSendPartial(`XCOMNETMANAGER); // don't wait for the next poll
+			ShowBanner("P2's move, unit" @ MoveOrder.UnitID);
+		}
+		else
+		{
+			`log("Coop host: guest move" @ MovesReceived @ "not applied: GameStateMoveUnit returned false", , 'X2TC');
+			SendMoveResult(false, "GameStateMoveUnit returned false", MoveOrder.UnitID);
+		}
 	}
 }
 
@@ -5103,23 +5393,25 @@ function string HostBusyReason()
 	return "";
 }
 
-function RefuseGuestMove(string Reason)
+function RefuseGuestMove(string Reason, optional int UnitID)
 {
-	bMovePending = false;
-	`log("Coop host: guest move" @ MovesReceived @ "refused:" @ Reason, , 'X2TC');
-	SendMoveResult(false, Reason);
+	bMovePending = PendingGuestMoves.Length > 0;
+	`log("Coop host: guest move" @ MovesReceived @ "refused:" @ Reason @ "(unit" @ UnitID $ ")", , 'X2TC');
+	SendMoveResult(false, Reason, UnitID);
 }
 
-function SendMoveResult(bool bApplied, string Detail)
+function SendMoveResult(bool bApplied, string Detail, optional int UnitID)
 {
 	local array<byte> Params;
 
 	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(bApplied ? 1 : 0, Params);
+	class'XComGameStateNetworkManager'.static.AddCommandParam_Int(UnitID, Params);
 	class'XComGameStateNetworkManager'.static.AddCommandParam_String(Detail, Params);
 	if (!SendCoopCommand(CMD_MOVE_RESULT, Params))
 	{
 		Params.Length = 0;
 		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(bApplied ? 1 : 0, Params);
+		class'XComGameStateNetworkManager'.static.AddCommandParam_Int(UnitID, Params);
 		class'XComGameStateNetworkManager'.static.AddCommandParam_String(bApplied ? "applied" : "refused (see host log)", Params);
 		SendCoopCommand(CMD_MOVE_RESULT, Params);
 	}
@@ -5233,6 +5525,10 @@ function ResetSession()
 	GuestExpectedFrames = 0;
 	GuestLastWarnedFrames = 0;
 	bAbilityPending = false;
+	PendingGuestMoves.Length = 0;
+	GuestOrderUnitIDs.Length = 0;
+	GuestOrderTimes.Length = 0;
+	GuestOrderFrames.Length = 0;
 	AbilitiesSent = 0;
 	LastGuestMoveUnitID = 0;
 	bVersionMismatch = false;
@@ -5247,6 +5543,11 @@ function ResetSession()
 	bPartnerMayEdit = false;
 	LastOwnActionTime = 0;  // 0.9.8: the clock restarts with each map
 	LastOwnActionFrames = 0;
+	// Clear per-unit pending order arrays on reset too.
+	GuestOrderUnitIDs.Length = 0;
+	GuestOrderTimes.Length = 0;
+	GuestOrderFrames.Length = 0;
+	PendingGuestMoves.Length = 0;
 	DroppedMoveUnitID = 0;
 	bJoinAfterDestroy = false;
 	NarrSync = none;

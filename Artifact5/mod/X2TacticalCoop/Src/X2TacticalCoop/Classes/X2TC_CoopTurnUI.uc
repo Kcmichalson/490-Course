@@ -33,6 +33,7 @@ const FRIENDLY_TEXT = "FRIENDLY ACTION";
 const NO_SOLDIERS_TEXT = "NO SOLDIERS ASSIGNED";
 const STATUS_TEXT_NAME = 'X2TC_CoopStatus';
 const GUEST_END_TURN_NAME = 'X2TC_CoopGuestEndTurn'; // the listener's button name
+const CAMERA_MENU_ITEM_NAME = 'X2TC_CoopFollowCamButton'; // 1.0.8: follow-cam toggle inside Co-op dropdown
 
 static function XComPresentationLayer GetPres()
 {
@@ -186,4 +187,35 @@ static function bool SetEndTurnIconEnabled(bool bEnabled)
 	Controls.SetButtonState(Controls.m_optEndTurn, Wanted);
 	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop UI: host End Turn icon" @ (bEnabled ? "enabled" : "disabled (the partner's soldiers can still act)"), , 'X2TC');
 	return true;
+}
+
+// 1.0.8: label and sync for the CO-OP: FOLLOW CAM item in the Co-op dropdown.
+static function string CameraMenuLabel()
+{
+	local bool bOn;
+
+	// The switch the menu item toggles; safe mode turns every fix off, so say so.
+	bOn = class'X2TC_CoopFixes'.static.GetSwitch(class'X2TC_CoopFixes'.const.FIX_WATCHER_CAMERA);
+	if (class'X2TC_CoopFixes'.default.bSafeMode)
+	{
+		return "CO-OP: FOLLOW CAM [" $ (bOn ? "ON" : "OFF") $ ", SAFE MODE]";
+	}
+	return "CO-OP: FOLLOW CAM [" $ (bOn ? "ON" : "OFF") $ "]";
+}
+
+static function SyncCameraCheckbox()
+{
+	local UITacticalHUD HUD;
+	local X2TC_CoopMenu Menu;
+
+	HUD = GetHUD();
+	if (HUD == none)
+	{
+		return;
+	}
+	Menu = X2TC_CoopMenu(HUD.GetChild(class'X2TC_CoopMenu'.const.MENU_NAME, false));
+	if (Menu != none)
+	{
+		Menu.SetItemLabel(CAMERA_MENU_ITEM_NAME, CameraMenuLabel());
+	}
 }

@@ -13,14 +13,14 @@
 //      AI player's), destroyed when the same context's X2Action_EnterCover has finished
 //      (whose RestoreFOW, X2Action_EnterCover.uc L342-356, clears the forced visibility in
 //      every mode) or when the action has left the tree.
-//    - Camera (switch "Camera: follow moves (watcher)"): an X2Action_CameraFollowUnit that
-//      finished without a camera (ShouldCameraFrameAction false in multiplayer,
-//      X2Action_CameraFollowUnit.uc L47-61), while its move is still going, gets the camera
-//      its Begin label (L63-81) would have made: an X2Camera_FollowMovingUnit with the
-//      action's tag. The stock X2Action_CameraRemove at the move's end removes it by tag
-//      (X2VisualizerHelpers.uc L382-386), as it would the stock one. With the class
-//      override (X2TC_Action_CameraFollowUnit) on, the action makes its own camera and the
-//      watcher stays idle.
+//    - Camera (switch "Camera: follow moves", plus "Camera: smart follow"):
+//      an X2Action_CameraFollowUnit that finished without a camera (ShouldCameraFrameAction
+//      false in multiplayer, X2Action_CameraFollowUnit.uc L47-61), while its move hasn't
+//      ended, gets the camera its Begin label (L63-81) would have made: an
+//      X2Camera_FollowMovingUnit with the action's tag. The stock X2Action_CameraRemove at
+//      the move's end removes it by tag (X2VisualizerHelpers.uc L382-386). When smart
+//      follow is on, plain non-attack moves by this PC's own soldiers aren't yanked;
+//      partner moves, moving attacks, and visible enemy moves are followed.
 //      Differences from stock: the stock action waits for its camera to arrive before the
 //      move goes on (L77-80); the watcher can't hold the action. A unit newly selected by
 //      the player is skipped, as in the stock action.
@@ -46,7 +46,7 @@
 //    XComGame\Classes\XGUnitNativeBase.uc              (SetForceVisibility L1689)
 //---------------------------------------------------------------------------------------
 
-class X2TC_CoopVisualWatcher extends Actor dependson(X2GameRulesetVisibilityInterface);
+class X2TC_CoopVisualWatcher extends Actor dependson(X2GameRulesetVisibilityInterface, X2AbilityTemplate);
 
 const MAX_LOG_LINES = 30;
 
@@ -60,7 +60,6 @@ struct CoopFogReveal
 
 var array<CoopFogReveal> Reveals;     // fog viewers this watcher made, still up
 var array<X2Action> HandledExits;      // exit-cover actions already looked at
-var array<X2Action> CameraSeenWaiting; // camera actions seen before they started
 var array<X2Action> HandledCameras;    // camera actions already looked at
 var int LogLines;
 
@@ -113,7 +112,6 @@ event Tick(float DeltaTime)
 	if (Tree == none)
 	{
 		HandledExits.Length = 0;
-		CameraSeenWaiting.Length = 0;
 		HandledCameras.Length = 0;
 		return;
 	}
@@ -215,14 +213,16 @@ function RemoveAllReveals()
 	Reveals.Length = 0;
 }
 
-// Camera: a follow-camera action seen waiting, then finished without a camera, while its
-// move hasn't ended.
+// Camera: a follow-camera action that completed without adding its own camera while its
+// move is still running (X2Action_CameraFollowUnit.uc L47-61 skips it when
+// IsMultiPlayerGame() is true). With Goal 11b this replaces the class override completely.
 function WatchCamera(XComGameStateVisualizationMgr VisMgr, X2Action Tree)
 {
 	local array<X2Action> Nodes, RemoveNodes;
 	local X2Action_CameraFollowUnit CameraAction;
 	local X2Camera_FollowMovingUnit FollowCamera;
 	local X2AbilityTemplate AbilityTemplate;
+	local XComGameState_Unit SourceUnit;
 	local bool bMoveOver;
 	local int i, j;
 
@@ -230,27 +230,14 @@ function WatchCamera(XComGameStateVisualizationMgr VisMgr, X2Action Tree)
 	for (i = 0; i < Nodes.Length; i++)
 	{
 		CameraAction = X2Action_CameraFollowUnit(Nodes[i]);
-		if (CameraAction == none || HandledCameras.Find(CameraAction) != INDEX_NONE)
+		if (CameraAction == none || HandledCameras.Find(CameraAction) != INDEX_NONE || !CameraAction.bCompleted)
 		{
 			continue;
-		}
-		if (CameraAction.IsInState('WaitingToStart'))
-		{
-			if (CameraSeenWaiting.Find(CameraAction) == INDEX_NONE)
-			{
-				CameraSeenWaiting.AddItem(CameraAction);
-			}
-			continue;
-		}
-		if (!CameraAction.bCompleted)
-		{
-			continue; // still deciding, or its own camera is arriving
 		}
 		HandledCameras.AddItem(CameraAction);
-		if (CameraSeenWaiting.Find(CameraAction) == INDEX_NONE || CameraAction.FollowCamera != none
-			|| CameraAction.bNewUnitSelected || CameraAction.AbilityToFrame == none)
+		if (CameraAction.FollowCamera != none || CameraAction.bNewUnitSelected || CameraAction.AbilityToFrame == none)
 		{
-			continue; // seen too late, it made its own camera, or the player selected another unit
+			continue;
 		}
 		bMoveOver = false;
 		VisMgr.GetNodesOfType(Tree, class'X2Action_CameraRemove', RemoveNodes);
@@ -265,11 +252,19 @@ function WatchCamera(XComGameStateVisualizationMgr VisMgr, X2Action Tree)
 		{
 			continue;
 		}
+		AbilityTemplate = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate(CameraAction.AbilityToFrame.InputContext.AbilityTemplateName);
+		if (class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_SMART_CAMERA))
+		{
+			SourceUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(CameraAction.AbilityToFrame.InputContext.SourceObject.ObjectID));
+			if (ShouldSkipSmartCamera(SourceUnit, AbilityTemplate))
+			{
+				continue;
+			}
+		}
 		// as X2Action_CameraFollowUnit's Begin (L66-73)
 		FollowCamera = new class'X2Camera_FollowMovingUnit';
 		FollowCamera.Unit = XGUnit(CameraAction.Metadata.VisualizeActor);
 		FollowCamera.MoveAbility = CameraAction.AbilityToFrame;
-		AbilityTemplate = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate(CameraAction.AbilityToFrame.InputContext.AbilityTemplateName);
 		if (AbilityTemplate != none)
 		{
 			FollowCamera.Priority = AbilityTemplate.CameraPriority;
@@ -279,6 +274,49 @@ function WatchCamera(XComGameStateVisualizationMgr VisMgr, X2Action Tree)
 		`CAMERASTACK.AddCamera(FollowCamera);
 		WatchLog("follow camera added for unit" @ CameraAction.AbilityToFrame.InputContext.SourceObject.ObjectID @ "(tag" @ CameraAction.CameraTag $ ")");
 	}
+}
+
+// 1.0.7 smart follow: skip plain non-attack moves by the local player's own units (you
+// already clicked the tile); follow partner moves, moving attacks, and visible enemies.
+function bool ShouldSkipSmartCamera(XComGameState_Unit SourceUnit, X2AbilityTemplate AbilityTemplate)
+{
+	local X2TC_CoopSession Session;
+	local bool bIsLocalOwnUnit, bIsPlainMove;
+	local int OwnerValue;
+
+	if (SourceUnit == none || SourceUnit.GetTeam() != eTeam_XCom)
+	{
+		return false; // follow enemies / Lost / Chosen
+	}
+	Session = class'X2TC_CoopSession'.static.FindSession();
+	if (Session == none || !Session.IsActive())
+	{
+		return false;
+	}
+	if (!Session.OwnershipOn())
+	{
+		return false; // no owners: every soldier is shared, so follow them all
+	}
+	else
+	{
+		OwnerValue = class'X2TC_CoopOwnership'.static.GetOwner(SourceUnit);
+		if (Session.Role == eCoopRole_Host)
+		{
+			bIsLocalOwnUnit = (OwnerValue != class'X2TC_CoopOwnership'.const.OWNER_GUEST);
+		}
+		else if (Session.Role == eCoopRole_Guest)
+		{
+			bIsLocalOwnUnit = (OwnerValue == class'X2TC_CoopOwnership'.const.OWNER_GUEST);
+		}
+	}
+	if (!bIsLocalOwnUnit)
+	{
+		return false; // always follow partner's actions
+	}
+	// Skip plain moves (StandardMove / Grapple / Evac etc.), still follow moving melee/attacks.
+	bIsPlainMove = AbilityTemplate != none
+		&& (AbilityTemplate.bSkipFireAction || AbilityTemplate.Hostility == eHostility_Movement || AbilityTemplate.Hostility == eHostility_Neutral);
+	return bIsPlainMove;
 }
 
 function WatchLog(string Text)

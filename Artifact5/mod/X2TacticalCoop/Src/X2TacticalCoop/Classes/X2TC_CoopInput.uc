@@ -230,6 +230,13 @@ function bool HandleKey(int ControllerId, name Key, EInputEvent EventType, optio
 	// move mode and ownership); every other left-click passes through.
 	if (Key == 'LeftMouseButton')
 	{
+		// The host viewing the partner's soldier: the game's own left-click would loot or
+		// interact with that soldier (XComTacticalInput.uc ActiveUnit_Moving.LMouse).
+		if (Follower == none && class'X2TC_CoopSession'.static.IsInspectingOtherSoldier()
+			&& !IsPauseOrModalBlocked() && !IsDialogShowing())
+		{
+			return HostViewOnlyLeftClick(EventType);
+		}
 		return !IsPauseOrModalBlocked() && EventType == IE_Released && Follower != none && Follower.SelectUnitUnderCursor();
 	}
 
@@ -336,6 +343,56 @@ function bool IsPauseOrModalBlocked()
 
 // Keys that issue moves or activate abilities and must be swallowed while inspecting the
 // other player's soldier read-only.
+// Host, viewing the partner's soldier: a click on the HUD passes through; a click on
+// another XCOM soldier selects it; any other click in the world is eaten, so it can't
+// loot, open a door or use an object with the partner's soldier.
+function bool HostViewOnlyLeftClick(EInputEvent EventType)
+{
+	local XComTacticalController TacticalController;
+	local XComInputBase InputBase;
+	local array<StateObjectReference> UnitRefs;
+	local XComGameState_Unit UnitState;
+	local vector CursorLocation;
+	local TTile CursorTile;
+	local int i;
+
+	TacticalController = XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	if (TacticalController == none)
+	{
+		return false;
+	}
+	InputBase = XComInputBase(TacticalController.PlayerInput);
+	if (InputBase != none && InputBase.TestMouseConsumedByFlash())
+	{
+		return false;
+	}
+	if (EventType != IE_Released)
+	{
+		return true;
+	}
+	CursorLocation = `CURSOR.Location;
+	if (!`XWORLD.GetFloorTileForPosition(CursorLocation, CursorTile))
+	{
+		CursorTile = `XWORLD.GetTileCoordinatesFromPosition(CursorLocation);
+	}
+	UnitRefs = `XWORLD.GetUnitsOnTile(CursorTile);
+	for (i = 0; i < UnitRefs.Length; i++)
+	{
+		UnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitRefs[i].ObjectID));
+		if (UnitState == none || UnitState.GetTeam() != eTeam_XCom
+			|| UnitState.ObjectID == TacticalController.GetActiveUnitStateRef().ObjectID)
+		{
+			continue;
+		}
+		if (TacticalController.Visualizer_SelectUnit(UnitState))
+		{
+			return true;
+		}
+	}
+	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop host: left-click ignored while viewing the partner's soldier", , 'X2TC');
+	return true;
+}
+
 function bool IsReadOnlyBlockedKey(name Key)
 {
 	return Key == 'RightMouseButton' || Key == MOVE_KEY || Key == 'Enter' || Key == 'SpaceBar'

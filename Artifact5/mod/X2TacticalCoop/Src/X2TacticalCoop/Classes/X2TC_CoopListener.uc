@@ -118,17 +118,16 @@ function AddReleaseHUD(UIScreen Screen, X2TC_CoopSession GuestSession)
 
 	Menu = Screen.Spawn(class'X2TC_CoopMenu', Screen);
 	Menu.InitCoopMenu();
-	AddStatusText(Screen, 60);
+	AddStatusText(Screen, 56);
 	if (GuestSession != none)
 	{
 		GuestSession.OnGuestMissionScreen("tactical HUD");
-		// Kept outside the panel: pressed every turn.
-		AddButton(Screen, 'X2TC_CoopGuestEndTurn', "CO-OP: END TURN (READY)", OnGuestEndTurnClicked, 94);
 		Menu.AddItem('X2TC_CoopSquadButton', "CO-OP: SQUAD", OnSquadClicked, "Who controls which soldier (the host changes it)");
 		Menu.AddItem('X2TC_CoopNextButton', "CO-OP: NEXT SOLDIER", OnNextSoldierClicked, "Select your next soldier that can act (Tab works too)");
+		Menu.AddItem(class'X2TC_CoopTurnUI'.const.CAMERA_MENU_ITEM_NAME, class'X2TC_CoopTurnUI'.static.CameraMenuLabel(), OnFollowCamMenuClicked, "Auto-follow allied moves while connected (enemies always follow)");
 		Menu.AddItem('X2TC_CoopFixesButton', "CO-OP: EXPERIMENTAL FIXES", OnFixesClicked, "For troubleshooting only: switch co-op fixes off on this PC if one misbehaves");
 		Menu.AddItem('X2TC_CoopLeaveButton', "CO-OP: LEAVE" @ VersionTag(), OnLeaveClicked, "Leave the mission; the host plays on alone");
-		`log("Coop: Co-op menu (SQUAD, NEXT SOLDIER, FIXES, LEAVE) and END TURN (READY) added to the guest's tactical HUD", , 'X2TC');
+		`log("Coop: Co-op menu (SQUAD, NEXT SOLDIER, FOLLOW CAM, FIXES, LEAVE) added to the guest's tactical HUD", , 'X2TC');
 		class'X2TC_CoopFixes'.static.LogState("guest's tactical HUD");
 		return;
 	}
@@ -138,10 +137,11 @@ function AddReleaseHUD(UIScreen Screen, X2TC_CoopSession GuestSession)
 	Menu.AddItem('X2TC_CoopHostButton', "CO-OP: HOST BY IP" @ VersionTag(), OnHostClicked, "Host on your network, share your IPv4 address to let others join.");
 	Menu.AddItem('X2TC_CoopSquadButton', "CO-OP: SQUAD", OnSquadClicked, "Give soldiers to the partner or take them back");
 	Menu.AddItem('X2TC_CoopHostEndTurn', "CO-OP: END TURN", OnHostEndTurnClicked, "End XCOM's turn (asks first while the partner's soldiers can act)");
+	Menu.AddItem(class'X2TC_CoopTurnUI'.const.CAMERA_MENU_ITEM_NAME, class'X2TC_CoopTurnUI'.static.CameraMenuLabel(), OnFollowCamMenuClicked, "Auto-follow allied moves while connected (enemies always follow)");
 	Menu.AddItem('X2TC_CoopFixesButton', "CO-OP: EXPERIMENTAL FIXES", OnFixesClicked, "For troubleshooting only: switch co-op fixes off on this PC if one misbehaves");
 	Menu.SetItemVisible('X2TC_CoopSquadButton', bHosting);
 	Menu.SetItemVisible('X2TC_CoopHostEndTurn', bHosting);
-	`log("Coop: Co-op menu (HOST (STEAM), HOST BY IP, FIXES) added to the tactical HUD (tutorial mission=" $ IsTutorialMission() $ ", hosting=" $ bHosting $ ")", , 'X2TC');
+	`log("Coop: Co-op menu (HOST (STEAM), HOST BY IP, FOLLOW CAM, FIXES) added to the tactical HUD (tutorial mission=" $ IsTutorialMission() $ ", hosting=" $ bHosting $ ")", , 'X2TC');
 	class'X2TC_CoopSession'.static.LogNetDiagnostics("tactical HUD, before HOST");
 }
 
@@ -163,6 +163,7 @@ function ShowHostingItems(UIButton Button, name OtherHostButton)
 	Menu.SetItemVisible(OtherHostButton, false);
 	Menu.SetItemVisible('X2TC_CoopSquadButton', true);
 	Menu.SetItemVisible('X2TC_CoopHostEndTurn', true);
+	class'X2TC_CoopTurnUI'.static.SyncCameraCheckbox();
 }
 
 // "(vX.Y.Z)": the mod's version on the CO-OP buttons, so each machine's build can be
@@ -240,6 +241,18 @@ function AddStatusText(UIScreen Screen, float Y)
 	StatusText.SetPosition(-340, Y);
 	StatusText.SetWidth(320);
 	StatusText.Hide();
+}
+
+// 1.0.8: toggle FIX_WATCHER_CAMERA from inside the Co-op dropdown menu.
+function OnFollowCamMenuClicked(UIButton Button)
+{
+	local bool bNewOn;
+
+	PlayClickSound(Button);
+	class'X2TC_CoopMenu'.static.CloseFor(Button);
+	bNewOn = !class'X2TC_CoopFixes'.static.GetSwitch(class'X2TC_CoopFixes'.const.FIX_WATCHER_CAMERA);
+	class'X2TC_CoopFixes'.static.SetSwitch(class'X2TC_CoopFixes'.const.FIX_WATCHER_CAMERA, bNewOn);
+	class'X2TC_CoopTurnUI'.static.SyncCameraCheckbox();
 }
 
 // Host: the first click starts hosting over Steam; later clicks reopen the Steam

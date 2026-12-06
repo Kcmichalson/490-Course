@@ -36,7 +36,7 @@ const ICON_STEP = 50;      // guess: one stock icon plus its gap
 const ROW_MARGIN = 16;     // guess: the row's right edge to the screen's
 const ROW_Y = 8;           // guess: the icons' top
 const DRAWER_X = -340;     // the panel's left edge, like the old button column
-const DRAWER_Y = 140;      // under the status line and the partner's END TURN
+const DRAWER_Y = 92;       // under the top-right status line
 const ITEM_STEP = 44;
 
 var UIIcon CoopIcon;
@@ -106,6 +106,20 @@ function SetItemVisible(name ButtonName, bool bVisible)
 		}
 	}
 	Relayout();
+}
+
+function SetItemLabel(name ButtonName, string NewLabel)
+{
+	local int i;
+
+	for (i = 0; i < Items.Length; i++)
+	{
+		if (Items[i].MCName == ButtonName)
+		{
+			Items[i].SetText(NewLabel);
+			return;
+		}
+	}
 }
 
 // Stacks the visible items and sizes the background.

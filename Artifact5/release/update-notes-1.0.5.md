@@ -1,8 +1,8 @@
-# Fireteam: Networked Co-Op 1.0.5: update notes (draft)
+# Fireteam: Networked Co-Op 1.0.5: update notes
 
-Drafts for Kc, 2026-12-04, from the approved `plans/patch-105-plan.md` (*Lost and Abandoned* Stage 1→2,
-Skirmish Goal 12/11d/11a, pause guard, and solo-save `LOAD ANYWAY` tested in `m7-105`; do one quick
-Skirmish build + check for the final Goal 12 border/`view-only` polish before publishing).
+Published 2026-12-04 from `plans/patch-105-plan.md` (*Lost and Abandoned* Stage 1→2, Skirmish
+Goal 12/11d/11a, pause guard, solo-save `LOAD ANYWAY`, and the Goal 12 border/`read-only`
+spot-check passed before publishing; final `read-only` → `view-only` text swap not re-tested).
 
 ## 1. Steam Change Note (paste into the uploader's change-note field)
 

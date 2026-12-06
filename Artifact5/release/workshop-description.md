@@ -51,9 +51,8 @@ Two players, one XCOM squad. Fireteam adds networked two-player co-op to XCOM 2:
 
 [h2]Compatibility[/h2]
 [list]
-[*]Overrides one game class, X2Action_CameraFollowUnit (the camera that follows a moving soldier), so the partner's camera follows moves. Outside a co-op session it behaves like the game's own. Another mod that overrides the same class will conflict.
-[*]Everything else uses the game's own extension points and the Community Highlander.
-[*]Add or remove the mod between missions (on the Avenger), not mid-mission. A tactical save made with it loads without it after a missing-mod warning, but some units may misbehave for the rest of that mission.
+[*]Zero class overrides: everything uses the game's own extension points (screen listeners, event listeners, templates, and the Community Highlander).
+[*]Add or remove the mod between missions (on the Avenger), not mid-mission. Solo saves made while enabled still show XCOM 2's missing-mod prompt if you untick the mod later, and load cleanly on LOAD ANYWAY; tactical saves made during a connected co-op mission keep co-op session state.
 [*]If something misbehaves, CO-OP: EXPERIMENTAL FIXES on the tactical screen turns individual fixes off, or all of them at once with SAFE MODE.
 [/list]
 

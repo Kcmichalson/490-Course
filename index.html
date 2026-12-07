@@ -597,7 +597,7 @@
           <div class="card-title">Fireteam: Networked Co-Op</div>
           <div class="card-subtitle">Artifact 5: The Moonshot</div>
           <div class="card-desc">
-            A co-op mod for XCOM 2: War of the Chosen where two players on their own PCs command one squad in the same mission. All seven milestones (M0 to M6) are done: M4 to M6 closed together with the 1.0.0 release on the Steam Workshop on November 29, M6 tentatively.
+            A co-op mod for XCOM 2: War of the Chosen where two players on their own PCs command one squad in the same mission. All seven milestones (M0 to M6) are done: M4 to M6 closed together with the 1.0.0 release on the Steam Workshop on November 29, M6 tentatively. Workshop updates since then are up to 1.0.5.
           </div>
           <button class="card-btn inspect-trigger" data-artifact="5">Inspect</button>
         </div>
@@ -843,8 +843,11 @@
           "After uploading it to the Steam Workshop, I tested the Workshop copy on both PCs and checked the shipped code for personal information and security risks before making it public.",
           "Everything I did to get M4 working also met the requirements for M5 (campaign hookup) and M6 (playtesting and release), so in the rush to publish I closed three milestones in about a week, M6 tentatively.",
           "I coordinated with the author of the community’s PvP multiplayer mod, who left campaign co-op to me, and shared progress on the XCOM 2 Modding Discord.",
-          "I built it with Claude Code in the desktop app, using the official SDK, X2ModBuildCommon and the Community Highlander.",
-          "Next up is a patch with the small fixes a final review turned up, and for the future I’m considering expanding co-op to the strategy layer, possibly as a separate mod that works alongside Fireteam."
+          "I built it with Claude Code in the desktop app, using the official SDK, X2ModBuildCommon and the Community Highlander. When I hit Claude’s usage limit on December 3, I set up the same guardrails and tool logging for Antigravity and Codex and continued with Antigravity; Claude later reviewed that work and found changes I had asked for that weren’t actually in the code.",
+          "Since release I’ve published Workshop updates up to 1.0.5: the fixes and security check from the final review, an in-game update-notes window, and rejoining on the second stage of multi-part missions like Lost and Abandoned.",
+          "A player reported on the Workshop that their partner disconnected with more than 41 mods active. I reproduced it with 50 dummy mods and fixed it in 1.0.4 by splitting the join handshake into smaller pieces.",
+          "A friend joined the 1.0.5 Workshop copy by Steam invite and we played for about 11 minutes, which covered the Steam-invite join that was untested at 1.0.0.",
+          "Builds 1.0.6 to 1.0.9 are being tested for the next update, 1.1. The final show and tell is December 7, and for the future I’m considering expanding co-op to the strategy layer, possibly as a separate mod that works alongside Fireteam."
         ],
         link: "https://github.com/Kcmichalson/490-Course/tree/main/Artifact5",
         linkLabel: "Open Project Repository",

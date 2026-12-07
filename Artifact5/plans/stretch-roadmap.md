@@ -72,7 +72,9 @@ source before using them.
 | 1 | Lag fix: new frames, third try | Uncertain | M-L | — | 2, 3, 7, 10 |
 | 2 | Stay together between missions (2a auto-accept parked) | Likely (auto-accept); uncertain (one connection throughout) | M / L | — | 3, 4, 5b, 8, 10 |
 | 5 | Choosing soldiers | Deferred (`5a` parked 2026-12-04; `5b` on hold after 2) | S / M | 2 for 5b | 10 |
-| 6 | Covert Infiltration / LWOTC | Likely (CI); uncertain (LWOTC) | S / M | LWOTC's authors | — |
+| 6 | Covert Infiltration / LWOTC (LWOTC: **post-1.1, players' request**) | Likely (CI); uncertain (LWOTC) | S / M | LWOTC's authors | — |
+| 14 | Co-op room: a waiting room in CO-OP (**post-1.1, players' request**; Kc chose 14a) | Likely (guess); auto-accept in Steam unchecked | M | — | 15d |
+| 15 | Soldier assignments that stick across restarts and stages (**post-1.1, players' request**; Kc: 15a-15b) | Likely (guess) | S-M | — | — |
 | 3 | Partner views the Avenger | Likely (dashboard); uncertain (real Avenger) | M / L | 2 | 4 |
 | 8 | Character pool sharing | Likely | M | a session | 10 |
 | 9 | Replay export (separate mod), **far reach** | Likely (replay control); uncertain (screenshots); impossible (in-game video) | M | — | — |
@@ -81,6 +83,120 @@ source before using them.
 | 10 | Shared campaign, host-saved (Kc's model) | Uncertain (likely for the early phases) | L-XL | 2, 3, 4 | — |
 | S2 | Mission results for the partner | Likely (guess) | S-M | — | — |
 | S7 | SPECTATE button (no soldiers), map revealed — *off roadmap (potential future update, 2026-12-04)* | Uncertain | M | — | 7 |
+
+---
+
+## After 1.1: players' requests (Kc, 2026-12-07)
+Kc: "we've now had multiple requests for a lobby system and a better system
+for reserving soldiers for each player between levels/stages as well as
+LWOTC compatibility. Add those both into the post 1.1 doc please"
+
+All three are for after the 1.1 Workshop upload. Research and planning
+only; each needs its own plan before any code. Who asked isn't recorded.
+
+**Kc decided (2026-12-07):** "All three of them ideally" (the lobby, the
+assignments, LWOTC), with no order between them.
+
+### Goal 14: a co-op lobby
+**Today (found):**
+- The partner joins a mission already loaded: the host hosts on the
+  tactical map (HOST BY IP or HOST (STEAM)) and the partner joins from its
+  main menu (JOIN BY IP or a Steam invite), at every mission and every
+  stage of a multi-part mission (release/known-issues.md).
+- The session ends when the map closes (goal 2).
+- The game ships a multiplayer lobby screen (`UIMPShell_Lobby.uc`, SDK)
+  and Steam lobby calls (`CreateLobby` / `JoinLobby` / `SetLobbyServer`,
+  `OnlineGameInterfaceXCom.uc` L298, L426, L909; goal 8).
+
+**Possible versions (guesses):**
+- **14a, a waiting room on the partner's side:** a CO-OP LOBBY screen in the
+  partner's main menu. It holds the host's Steam ID or IP, shows the host's
+  state when known ("connected", "waiting for the mission"), and joins by
+  itself when the host hosts. Close to 2a (auto-accept, parked); no new
+  network code if it retries the existing join. Effort: M.
+- **14b, a real lobby before the mission:** both players connected before
+  the mission loads (in the Avenger or at squad select), with ready checks,
+  then the mission loads for both. Needs goal 2b (one connection kept
+  through a map change). Feasibility: uncertain. Effort: L.
+- **14c, the stock lobby screen:** reuse `UIMPShell_Lobby` for co-op. Guess:
+  it's built around a PvP squad and points budget, so likely more work to
+  bend than 14a. Read it before choosing.
+
+**Kc decided (2026-12-07): a waiting room (14a), as a co-op room.** Kc: "I
+think they want a waiting room so that they don't get kicked back to the
+main menu every time. Maybe add a enterable/exitable room in the coop
+button that players get booted to if they lose connection and only in that
+room it will automatically join a game when invited. I think that's a fair
+compromise with my earlier concern."
+- **The room:** entered and left from the main-menu CO-OP button.
+- **Where the partner lands:** in the room, not the main menu, at every
+  session end: a lost connection, a stage change in a multi-part mission,
+  and the mission end (Kc, 2026-12-07: "Yes, all session ends"). The
+  mission summary's MAIN MENU button would lead to the room too (to settle
+  in the plan).
+- **Auto-join:** only while in the room, a co-op invite joins by itself.
+  Outside the room, invites work as now (a click). This is the compromise
+  with Kc's 2026-11-30 rule (no auto-invite; auto-accept only behind an
+  easy toggle, goal 2a): entering the room is the toggle, and leaving it
+  turns auto-join off. The host still invites by hand.
+- **Guess, to check first:** whether the game can accept a Steam invite
+  without the player clicking it in Steam's notification (goal 2a). If it
+  can't, the room can only skip the steps after Steam's own accept, and a
+  JOIN BY IP retry from the room may be the fallback.
+- 14b and 14c stay as notes; 14b would still need goal 2b.
+
+**Unlocks:** 15d later (the partner present at squad select needs 14b or 2b).
+
+**First step:** the auto-accept check above (one invite test with Verbose
+on), then a plan for the room.
+
+### Goal 15: reserving soldiers per player across missions and stages
+**Today (found):**
+- Each soldier's owner is a unit value (`X2TC_Owner`, X2TC_CoopOwnership.uc
+  header) that the game clears when the next mission starts.
+- Owner memory (X2TC_CoopOwnerMemory.uc) keeps, on the host's PC, the list
+  of soldiers given to the partner, per campaign, and gives them back at
+  the next co-op mission. Missions without a campaign key (maybe Skirmish,
+  per the class header) aren't remembered.
+- **Test-backed (LOG.md, 1.0.3):** the list starts at 0 entries at every
+  launch, so it lasts only until the game closes. Strong guess at the cause:
+  the shipped default `Config\XComX2TacticalCoopOwners.ini`, the same
+  cause as the update notes, which 1.0.3 fixed by moving to a config file
+  the mod doesn't ship (`X2TacticalCoop_NullConfig`). Owner memory wasn't
+  changed (Kc's call at the time).
+- Multi-part missions close the session between stages; the partner
+  rejoins on the next stage (release/known-issues.md). Whether its soldiers
+  come back by themselves on stage 2 isn't recorded.
+
+**Possible versions:**
+- **15a, memory that survives a restart:** move owner memory to a config
+  file the mod doesn't ship, as the notes did. Effort: S (plus a test across
+  a restart).
+- **15b, stage to stage:** test a multi-part mission (Lost and Abandoned)
+  and check that the partner's soldiers come back on stage 2 without the
+  host giving them again; fix what the test shows. Effort: S-M.
+- **15c, reserve at squad select:** the host marks soldiers P1 or P2 on
+  the squad screen or in the Avenger, and the marks are kept for the
+  campaign (5a, parked 2026-12-04, comes back here). Effort: S-M.
+- **15d, the partner reserves its own soldiers:** needs the partner
+  connected outside the mission (14b or 2b) and goal 5b. Effort: M.
+
+**Kc decided (2026-12-07):** "I just mean the assignments sticking." So
+the request is 15a and 15b. 15c and 15d stay as notes, not part of it.
+
+**First step:** 15a and the 15b test; both are small and need no lobby.
+
+### LWOTC (goal 6, 6b)
+- Moved to after 1.1 as a players' request. Goal 6 below has what's known.
+- Its first step is still the research task from 2026-11-30 (LOG.md,
+  "A research task for the PC session: what exactly LWOTC does"), not yet
+  run: LWOTC's multiplayer checks, what makes them true in co-op, and
+  workarounds on our side.
+- Kc's earlier decisions stand: no code from LWOTC (no license file found
+  in the M4 audit; re-check), and a message to its authors only if nothing
+  works, held until Fireteam has a following.
+- Note: LWOTC lists bring many mods; the paced mod-list handshake passed
+  with 53 mods in the 1.0.8 run (8 parts, LOG.md).
 
 ---
 
@@ -1198,6 +1314,14 @@ Goal 4 becomes part of this, as requests, not the baton.
 
 **Phase F: on others' time.** **6b**, LWOTC, after their reply.
 
+**After 1.1: players' requests (Kc, 2026-12-07: "All three of them
+ideally"):**
+- **15a and the 15b test:** assignments that stick across restarts and
+  stages (small, no room needed);
+- **14a:** the co-op room (the auto-accept check first);
+- **6b research:** LWOTC's multiplayer checks (the 2026-11-30 task).
+- Listed smallest first; Kc set no order.
+
 **Advise against:**
 - **10 or more players** (native single baseline, bandwidth, pacing).
 - **Two separate saved campaigns** (no longer planned: Kc chose one
@@ -1242,5 +1366,15 @@ Goal 4 becomes part of this, as requests, not the baton.
   - If there's no workaround, draft the message, but **don't send it
     until Fireteam is more popular**. Kc: LWOTC's authors "won't change a
     big part of their mod for an unproven mod".
+
+**Answered 2026-12-07 (players' requests):**
+1. **Goal 14:** a waiting room: a co-op room entered and left from CO-OP;
+   the partner lands there on a lost connection; invites auto-join only
+   while in it.
+2. **Goal 15:** the assignments sticking (15a-15b).
+3. **Order:** "All three of them ideally."
+
+4. **Goal 14 (later the same day):** every session end sends the partner
+   to the room: "Yes, all session ends".
 
 **Still open:** none.

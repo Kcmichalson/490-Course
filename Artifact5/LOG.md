@@ -11637,3 +11637,51 @@ on the stack only logs a line (X2CameraStack.uc L307). Not built or tested.
     - **Misreads / rule breaks:** none.
     - **How It Was Verified:** syntax check (0 problems) and line-ending
       checks; SDK reads as above. Not built or tested.
+  - **Prompt (2026-12-07):** "Also we've now had multiple requests for a lobby
+    system and a better system for reserving soldiers for each player
+    between levels/stages as well as LWOTC compatibility. Add those both into
+    the post 1.1 doc please"
+    - **Provided:** plans/stretch-roadmap.md: a new section "After 1.1:
+      players' requests" with goal 14 (co-op lobby: 14a waiting room, 14b
+      both connected before the mission, 14c the stock lobby screen), goal 15
+      (reserving soldiers: 15a owner memory that survives a restart, 15b a
+      stage-to-stage test, 15c host marks at squad select, 15d the partner
+      picks), and LWOTC (goal 6b, its 2026-11-30 research task still not
+      run). Rows in the at-a-glance table, an "After 1.1" list in the
+      proposed order, and three open questions for Kc.
+    - **Misreads / rule breaks:** there is no file named as a post-1.1 doc;
+      I used plans/stretch-roadmap.md, the only roadmap for later work. Who
+      made the requests isn't recorded, so the roadmap doesn't name them.
+    - **How It Was Verified:** existing goals 2, 5 and 6 and LOG.md (owner
+      memory at 0 entries each launch, 1.0.3) read before writing; the
+      owner classes' headers read for how ownership is kept. CRLF and no
+      trailing spaces in the roadmap.
+  - **Prompt:** "I think they want a waiting room so that they don't get
+    kicked back to the main menu every time. Maybe add a enterable/exitable
+    room in the coop button that players get booted to if they lose
+    connection and only in that room it will automatically join a game when
+    invited. I think that's a fair compromise with my earlier concern. /
+    Yeah I just mean the assignments sticking. / All three of them ideally"
+    - **Decision (Kc):** goal 14 is a co-op room (14a): entered and left from
+      CO-OP, the partner lands there on a lost connection, and invites join
+      by themselves only while in it (the compromise with the 2026-11-30
+      no-auto-invite rule). Goal 15 is the assignments sticking (15a-15b).
+      All three requests after 1.1, no order set.
+    - **Provided:** plans/stretch-roadmap.md: Kc's words and the room's
+      design under goal 14 (first step: check whether a Steam invite can be
+      accepted without a click), goal 15 narrowed to 15a-15b, the table rows,
+      the "After 1.1" order, and the questions marked answered.
+    - **Misreads / rule breaks:** none. One point left open for Kc: whether a
+      stage change and mission end also send the partner to the room (my
+      reading of "every time" is yes).
+    - **How It Was Verified:** the edited sections re-read through the
+      script's unique-match checks; CRLF and no trailing spaces.
+  - **Prompt:** "Yes, all session ends" (answer to: should a stage change and
+    mission end also send the partner to the co-op room?)
+    - **Decision (Kc):** the partner lands in the co-op room at every session
+      end: lost connection, stage change, mission end.
+    - **Provided:** plans/stretch-roadmap.md goal 14 updated, and the
+      question marked answered (none left open).
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** unique-match edits; CRLF and no trailing
+      spaces.

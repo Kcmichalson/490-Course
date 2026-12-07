@@ -74,6 +74,7 @@ var int MissionEndFrameSeen;     // the end-of-battle frame the replay passed (-
 var int TargetRefreshes;         // RefreshTargets calls this mission
 var float MissionEndSeenTime;    // its WorldInfo.RealTimeSeconds
 var bool bMissionOver;           // "mission over" handed to the session; no more input
+var string LastStateLine;        // 1.0.9: the last "move state" line logged (change-only)
 var bool bLoggedNoneCanAct;      // "none of the guest's soldiers can act" logged once
 var bool bTutorialControlsSet;   // this follower turned bIsTutorialAllowingControls on
 var string LastTutorialControlsWhy; // the reason last logged for that flag
@@ -578,16 +579,16 @@ function TellSessionInputPhase(bool bBegins)
 	}
 }
 
-// The whole move-mode state every 0.5 s while the guest's input is on (replaces the
-// change-only "move check" lines). Each condition on the way from the cursor to a
-// submitted move is in it.
+// The whole move-mode state while the guest's input is on, sampled every 0.5 s (replaces
+// the change-only "move check" lines). 1.0.9: logged only when it changes, without the
+// cursor fields (they changed with every mouse move; the 1.0.1 path problem they served
+// is fixed). It was 3,232 of 5,132 mod lines in the 1.0.8 laptop log.
 function LogMoveState(XComTacticalController TacticalController)
 {
 	local XComGameState_Unit UnitState;
 	local XGUnit UnitVisualizer;
 	local XComPathingPawn PathingPawn;
-	local TTile CursorTile, Origin, Closest;
-	local vector CursorLocation;
+	local TTile Origin;
 	local float MaxCost;
 	local string Line;
 
@@ -603,11 +604,6 @@ function LogMoveState(XComTacticalController TacticalController)
 		UnitVisualizer = XGUnit(UnitState.GetVisualizer());
 	}
 	PathingPawn = TacticalController.m_kPathingPawn;
-	CursorLocation = `CURSOR.Location;
-	if (!`XWORLD.GetFloorTileForPosition(CursorLocation, CursorTile))
-	{
-		CursorTile = `XWORLD.GetTileCoordinatesFromPosition(CursorLocation);
-	}
 
 	Line = "input=" $ TacticalController.GetInputState()
 		@ "unit=" $ TacticalController.GetActiveUnitStateRef().ObjectID;
@@ -615,7 +611,6 @@ function LogMoveState(XComTacticalController TacticalController)
 	{
 		Line @= "AP=" $ UnitState.NumAllActionPoints() @ "tile=" $ TileText(UnitState.TileLocation);
 	}
-	Line @= "cursor=" $ TileText(CursorTile);
 	if (PathingPawn != none)
 	{
 		Line @= "pawn=" $ PathingPawn.Name @ "hidden=" $ PathingPawn.bHidden @ "dest=" $ TileText(PathingPawn.LastDestinationTile) @ "path=" $ PathingPawn.PathTiles.Length;
@@ -623,10 +618,7 @@ function LogMoveState(XComTacticalController TacticalController)
 	if (UnitVisualizer != none && UnitVisualizer.m_kReachableTilesCache != none)
 	{
 		UnitVisualizer.m_kReachableTilesCache.GetCacheOriginAndMaxCost(Origin, MaxCost);
-		Closest = UnitVisualizer.m_kReachableTilesCache.GetClosestReachableDestination(CursorTile);
-		Line @= "cache origin=" $ TileText(Origin) @ "max cost=" $ MaxCost
-			@ "cursor reachable=" $ UnitVisualizer.m_kReachableTilesCache.IsTileReachable(CursorTile)
-			@ "closest=" $ TileText(Closest);
+		Line @= "cache origin=" $ TileText(Origin) @ "max cost=" $ MaxCost;
 		Line @= "unit moving=" $ UnitVisualizer.m_bIsMoving;
 	}
 	Line @= "history index=" $ `XCOMHISTORY.GetCurrentHistoryIndex() $ "/" $ `XCOMHISTORY.GetNumGameStates()
@@ -634,7 +626,12 @@ function LogMoveState(XComTacticalController TacticalController)
 		@ "blocks abilities=" $ `XCOMVISUALIZATIONMGR.VisualizerBlockingAbilityActivation()
 		@ "tutorial state=" $ IsInState('WaitForPlayerInput')
 		@ "tutorial controls=" $ bIsTutorialAllowingControls;
-	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: move state:" @ Line, , 'X2TC');
+	if (Line == LastStateLine)
+	{
+		return; // 1.0.9: unchanged
+	}
+	LastStateLine = Line;
+	`log("Coop follower: move state:" @ Line, , 'X2TC');
 }
 
 // The diagnostics showed the pathing pawn hidden in every line, so its Tick cleared the
@@ -669,6 +666,12 @@ function KeepPathingVisible(XComTacticalController TacticalController)
 	}
 	ActiveUnitState = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TacticalController.GetActiveUnitStateRef().ObjectID));
 	if (ActiveUnitState == none || XGUnit(ActiveUnitState.GetVisualizer()) == none)
+	{
+		return;
+	}
+	// 1.0.9: no path or tile marker on a soldier who can't act (it came back after a
+	// soldier's last move, 1.0.8 run)
+	if (!class'X2TC_CoopOwnership'.static.UnitCanAct(ActiveUnitState))
 	{
 		return;
 	}
@@ -736,6 +739,14 @@ function RefreshPathingIfNeeded(XComTacticalController TacticalController)
 	}
 	LastRefreshUnitID = ActiveUnitID;
 	LastRefreshFrame = CurrentHistoryFrame;
+	// 1.0.9: refreshing re-activates the pathing pawn, which showed the path and tile
+	// marker on a soldier with no actions left; hide them instead
+	if (!class'X2TC_CoopOwnership'.static.UnitCanAct(ActiveUnitState))
+	{
+		HidePathingUI(TacticalController);
+		if (class'X2TC_CoopFixes'.static.Verbose()) `log("Coop follower: unit" @ ActiveUnitID @ "can't act; path hidden (" $ Reason $ ")", , 'X2TC');
+		return;
+	}
 	RefreshPathing(TacticalController, Reason);
 }
 

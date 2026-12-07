@@ -21,6 +21,10 @@
 //      the move's end removes it by tag (X2VisualizerHelpers.uc L382-386). When smart
 //      follow is on, plain non-attack moves by this PC's own soldiers aren't yanked;
 //      partner moves, moving attacks, and visible enemy moves are followed.
+//      1.0.9: with "Camera: follow moves" OFF, the stock action still makes its own camera
+//      for a concealed friendly soldier (L52-58); that camera is removed once the action
+//      has completed (not before: the action waits for it to arrive, and an outside
+//      removal doesn't mark it arrived, X2Camera_FollowMovingUnit.uc L68-72, L244-248).
 //      Differences from stock: the stock action waits for its camera to arrive before the
 //      move goes on (L77-80); the watcher can't hold the action. A unit newly selected by
 //      the player is skipped, as in the stock action.
@@ -61,6 +65,7 @@ struct CoopFogReveal
 var array<CoopFogReveal> Reveals;     // fog viewers this watcher made, still up
 var array<X2Action> HandledExits;      // exit-cover actions already looked at
 var array<X2Action> HandledCameras;    // camera actions already looked at
+var array<X2Action> DroppedCameras;    // 1.0.9: stock follow actions already looked at while OFF
 var int LogLines;
 
 // One watcher in this map (called by X2TC_CoopSession at HOST and when the guest's
@@ -113,6 +118,7 @@ event Tick(float DeltaTime)
 	{
 		HandledExits.Length = 0;
 		HandledCameras.Length = 0;
+		DroppedCameras.Length = 0;
 		return;
 	}
 	if (class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_FOG_REVEAL))
@@ -122,6 +128,10 @@ event Tick(float DeltaTime)
 	if (class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_WATCHER_CAMERA))
 	{
 		WatchCamera(VisMgr, Tree);
+	}
+	else
+	{
+		DropStockFollowCameras(VisMgr, Tree); // 1.0.9
 	}
 }
 
@@ -273,6 +283,54 @@ function WatchCamera(XComGameStateVisualizationMgr VisMgr, X2Action Tree)
 		FollowCamera.CameraTag = CameraAction.CameraTag;
 		`CAMERASTACK.AddCamera(FollowCamera);
 		WatchLog("follow camera added for unit" @ CameraAction.AbilityToFrame.InputContext.SourceObject.ObjectID @ "(tag" @ CameraAction.CameraTag $ ")");
+	}
+}
+
+// 1.0.9: FOLLOW CAM OFF. The stock follow action still frames a concealed friendly
+// soldier's move in multiplayer (X2Action_CameraFollowUnit.uc L52-58), so the camera
+// followed until the squad was revealed (1.0.8 run). Remove that camera once the action
+// has completed, while its move is still running; XCOM soldiers only.
+function DropStockFollowCameras(XComGameStateVisualizationMgr VisMgr, X2Action Tree)
+{
+	local array<X2Action> Nodes, RemoveNodes;
+	local X2Action_CameraFollowUnit CameraAction;
+	local XComGameState_Unit SourceUnit;
+	local bool bMoveOver;
+	local int i, j;
+
+	VisMgr.GetNodesOfType(Tree, class'X2Action_CameraFollowUnit', Nodes);
+	for (i = 0; i < Nodes.Length; i++)
+	{
+		CameraAction = X2Action_CameraFollowUnit(Nodes[i]);
+		if (CameraAction == none || !CameraAction.bCompleted || DroppedCameras.Find(CameraAction) != INDEX_NONE)
+		{
+			continue;
+		}
+		DroppedCameras.AddItem(CameraAction);
+		if (CameraAction.FollowCamera == none || CameraAction.AbilityToFrame == none || `CAMERASTACK == none)
+		{
+			continue; // the stock action made no camera
+		}
+		SourceUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(CameraAction.AbilityToFrame.InputContext.SourceObject.ObjectID));
+		if (SourceUnit == none || SourceUnit.GetTeam() != eTeam_XCom)
+		{
+			continue; // enemy moves keep their camera
+		}
+		bMoveOver = false;
+		VisMgr.GetNodesOfType(Tree, class'X2Action_CameraRemove', RemoveNodes);
+		for (j = 0; j < RemoveNodes.Length; j++)
+		{
+			if (RemoveNodes[j] != none && RemoveNodes[j].bCompleted && RemoveNodes[j].StateChangeContext == CameraAction.StateChangeContext)
+			{
+				bMoveOver = true;
+			}
+		}
+		if (bMoveOver)
+		{
+			continue; // the stock remove already took it off the stack
+		}
+		`CAMERASTACK.RemoveCamera(CameraAction.FollowCamera);
+		WatchLog("follow cam off: removed the game's own follow camera for unit" @ SourceUnit.ObjectID);
 	}
 }
 

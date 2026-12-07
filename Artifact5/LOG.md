@@ -11508,3 +11508,132 @@ Session 13; no new test this session).
       m7-108-laptop-2-mismatch.
     - **Misreads / rule breaks:** none. (The app reported a rewind before
       this prompt; the Verbose edits were checked and are on disk.)
+  - **Prompt:** "Also were there any other regression tests you wanted to put
+    in instance 1? What was the last 'stable' version and what was added
+    since then?"
+    - **Provided:** from this log: 1.0.5 is the last version that passed its
+      tests and is on the Workshop (friend Steam run today). 1.0.6 was only a
+      plan name; it shipped as 1.0.7, which was built and tested and failed
+      in places (old-save DoNoiseAlert crash, snap-back, lingering movement
+      line), leading to 1.0.8 (not built). Since 1.0.5: the class override
+      removed, the follow camera (now in the Co-op dropdown), the partner's
+      mission summary, simultaneous partner moves and their fixes, the
+      partner input lock while P1 acts, the replay scrub change, the paced
+      mod list, the host view-only click guard, and the Verbose logging.
+      Rewrote checklists/patch-108-run.md (created this session) with 6
+      regression checks marked (R): the update notes window, partner
+      actions other than moves (shoot, reload, overwatch, slash, hack, and a
+      shot while another P2 soldier walks), the host's own looting, the alien
+      turn camera and input returning, leave and rejoin mid-mission, and a
+      move after the old-save replay. A Steam-invite join on the new
+      handshake is listed for before the 1.1 upload.
+    - **Misreads / rule breaks:** none.
+
+### 2026-12-06 — Session 16 (continued, Claude): 1.0.8 run, instance 1 read (no code)
+Game build 8270065 (appmanifest_268500.acf). Logs: local/m7-logs/m7-108-pc-1.log
+(PC host), m7-108-laptop-1.log (laptop partner). Checklist:
+checklists/patch-108-run.md. Kc stopped partway (the laptop's battery was about to
+die); instance 2 wasn't run.
+
+**Shown by the test (logs and Kc):**
+- Step 1: both on 1.0.8, `verbose=True` on the Coop fixes lines. 53 mods (the 50
+  dummies, X2TacticalCoop, both Highlanders) plus 5 DLC: 8 content parts, 1432
+  chars, "mods and DLC match", no overflow, no REFUSED. Update notes shown on the PC
+  for 1.0.8; not on the laptop, where "never show" is ticked.
+- Kc: "skip following own moves" is unticked by default (the planned 1.0.8 default).
+- Step 3 (Kc and logs): P1 and P2 soldiers move at the same time; the movement line
+  no longer shows during a move. One re-click while an order was pending was
+  refused ("unit 27 still has an order pending"). 7 partner clicks landed while P1
+  acted (`Coop click (guest)`, input phase=True) and did nothing.
+- Step 4: 10 partner abilities applied, none refused, each waited 0 s: StandardShot
+  x2, LightningHands, PistolStandardShot, RunAndGun, overwatch x2,
+  SniperStandardFire x2, Reload. The aim tile in each laptop `Coop aim (guest):
+  sent` line equals the PC's `Coop aim (host): applied` tile. Hack: not tested.
+- Step 5: the host's left-click was ignored 3 times while viewing a partner's
+  soldier. Own loot/door: not tested.
+- Step 8: "Your partner has remaining actions" status shown 3 times; the laptop's
+  input came back at every XCOM turn (16 input on). Whether the end-turn prompt
+  dialog itself showed isn't in the log.
+- No script warnings or Accessed None on either PC.
+- Lag: the laptop fell behind by up to 29.5 s late in the mission (alien turns and
+  the last XCOM turn; batch load times rose to 2-3.9 s). Guess: the laptop
+  throttling on low battery.
+- Not run: step 6 (grenade/rocket and the wheel; no `Coop wheel` lines), step 7
+  (switch off), step 9 rejoin (LEAVE clicked at the end, no rejoin), step 10
+  (mission end), instance 2.
+
+**Problems found:**
+1. **FOLLOW CAM OFF still follows (Kc), then "starts working partway".** The
+   watcher added no follow camera all mission (0 `follow camera added` lines; 1.0.7
+   logged 18-26), so the following came from the game's own camera. In multiplayer
+   it still follows a friendly soldier who is concealed (X2Action_CameraFollowUnit.uc
+   L47-61), and FOLLOW CAM only switches the watcher's camera. The squad stayed
+   concealed until the first shots near the end of turn 3 (first fog reveals at
+   1305 s on the PC). Cause from code and timing; not yet tested.
+2. **Path and blue tile left on a soldier with no actions (Kc).** Shown in the log:
+   unit 27 used its last action on a move (575 s); when its move ended, "pathing
+   refreshed (new frames)" re-showed the pathing pawn (`hidden=False`, AP=0), and it
+   stayed for 769 half-second samples over the mission. Kc's two later clicks on it
+   were refused by the host ("no path in range", moves 12 and 13). RefreshPathing
+   and KeepPathingVisible (X2TC_CoopReplayMgr.uc) show the pawn without checking
+   that the soldier can act.
+3. **Verbose size.** The laptop log is 1.5 MB; 3,232 of its 5,132 mod lines are the
+   half-second `Coop follower: move state` line (1.0.1 logging), nearly all
+   identical.
+- **Session 16 prompt log (continued):**
+  - **Prompt:** "Doing now. Noticing that by default 'skip following own moves'
+    is not ticked' fix / It seems like the follow toggle doesn't work as
+    expected. Seems the camerae stilll follows for the most part. Also if the
+    client uses their last actionon a move, the blue spot highlight still shows
+    and the yellow movement linedoes too. But they don't show during movement
+    anymore. Can move p1 and p2 at the same time. / Also the camera follow being
+    disabled seems to start working partway. Hard to tell / Wasn't able to test
+    the hack, door or item thing. / Laptop was about to die to stopped it here.
+    / Logs"
+    - **Provided:** read m7-108-pc-1.log and m7-108-laptop-1.log against
+      checklists/patch-108-run.md (entry above, build 8270065). Found the
+      likely cause of the FOLLOW CAM report (the game's own camera for
+      concealed soldiers), the cause of the leftover path (shown in the log),
+      and the Verbose line that makes up most of the laptop log. Proposed
+      three fixes; no code yet.
+    - **Misreads / rule breaks:** I read "'skip following own moves' is not
+      ticked' fix" as Kc confirming the planned default, not asking for a
+      change; asked to confirm.
+    - **How It Was Verified:** grep counts and line reads in both logs; SDK
+      reads of X2Action_CameraFollowUnit.uc L47-61 and
+      X2Camera_FollowMovingUnit.uc L68-72, L244-248. Not built or tested.
+
+### 2026-12-06 — Session 16 (continued, Claude): 1.0.9 (not built or tested)
+**Planned:** plans/patch-109-plan.md, approved by Kc ("Yes, as 1.0.9").
+
+**Changed:**
+- X2TC_CoopVisualWatcher.uc: with FOLLOW CAM OFF, DropStockFollowCameras removes
+  the game's own follow camera from an XCOM soldier's move (made for concealed
+  friendly soldiers, X2Action_CameraFollowUnit.uc L52-58) once that action has
+  completed and while its move is still running. Enemy moves are untouched.
+- X2TC_CoopReplayMgr.uc: KeepPathingVisible doesn't show the path for a soldier
+  who can't act; RefreshPathingIfNeeded hides the path UI for such a soldier
+  instead of refreshing it (`Coop follower: unit N can't act; path hidden`).
+  LogMoveState logs only when the line changes and no longer has the cursor
+  fields.
+- X2DownloadableContentInfo_X2TacticalCoop.uc: version 1.0.9. The update-notes
+  bullets are unchanged (they cover the changes since 1.0.5, for 1.1).
+- checklists/patch-109.md: the three fixes, plus what the 1.0.8 run didn't
+  reach.
+
+**Problems:** none while writing. Limit (from code reading): on a partner's
+move the stock action waits for its camera to arrive (L77-80), so with FOLLOW
+CAM OFF the camera may still pan to the partner's soldier once before it stops.
+
+**Checks:** `python -I tools/check_unrealscript.py`: 34 files, 0 problems. CRLF,
+no trailing spaces in the 3 changed classes. Removing a camera that's no longer
+on the stack only logs a line (X2CameraStack.uc L307). Not built or tested.
+
+- **Session 16 prompt log (continued):**
+  - **Prompt:** "Yes, as 1.0.9"
+    - **Provided:** saved plans/patch-109-plan.md; coded the three fixes in
+      X2TC_CoopVisualWatcher.uc and X2TC_CoopReplayMgr.uc; version 1.0.9;
+      wrote checklists/patch-109.md.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** syntax check (0 problems) and line-ending
+      checks; SDK reads as above. Not built or tested.

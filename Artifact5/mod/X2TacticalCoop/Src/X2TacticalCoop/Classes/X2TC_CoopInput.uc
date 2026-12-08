@@ -239,10 +239,18 @@ function bool HandleKey(int ControllerId, name Key, EInputEvent EventType, optio
 		{
 			return HostViewOnlyLeftClick(EventType);
 		}
-		// 1.0.8 logging: a partner's click that lands while their input is off does nothing
-		if (Follower != none && !Follower.bGuestInputOn && EventType == IE_Released && class'X2TC_CoopFixes'.static.Verbose())
+		// 1.0.8 logging: a partner's click that lands while their input is off does nothing.
+		// 1.0.13: it also says why on the status line, unless a pause screen, dialog or aim is up.
+		if (Follower != none && !Follower.bGuestInputOn && EventType == IE_Released)
 		{
-			`log("Coop click (guest): left-click while input is off (input phase=" $ Follower.bInputPhase $ ", behind=" $ Follower.bBehind $ ", aiming=" $ class'X2TC_CoopTurnUI'.static.IsAiming() $ ")", , 'X2TC');
+			if (class'X2TC_CoopFixes'.static.Verbose())
+			{
+				`log("Coop click (guest): left-click while input is off (input phase=" $ Follower.bInputPhase $ ", behind=" $ Follower.bBehind $ ", aiming=" $ class'X2TC_CoopTurnUI'.static.IsAiming() $ ")", , 'X2TC');
+			}
+			if (!IsPauseOrModalBlocked() && !IsDialogShowing() && !class'X2TC_CoopTurnUI'.static.IsAiming())
+			{
+				class'X2TC_CoopStatus'.static.Show(InputOffText(Follower), true);
+			}
 		}
 		return !IsPauseOrModalBlocked() && EventType == IE_Released && Follower != none && Follower.SelectUnitUnderCursor();
 	}
@@ -320,6 +328,20 @@ function bool GuestOpenPauseMenu()
 }
 
 // True while a dialog box is up (our End Turn question included), so its own keys work.
+// 1.0.13: why a partner's left-click did nothing (shown on the status line).
+function string InputOffText(X2TC_CoopReplayMgr Follower)
+{
+	if (Follower.bBehind)
+	{
+		return "click ignored: still playing the host's last actions";
+	}
+	if (!Follower.bInputPhase)
+	{
+		return "click ignored: it isn't XCOM's turn";
+	}
+	return "click ignored: your controls are off for now";
+}
+
 function bool IsDialogShowing()
 {
 	local XComPlayerController PC;

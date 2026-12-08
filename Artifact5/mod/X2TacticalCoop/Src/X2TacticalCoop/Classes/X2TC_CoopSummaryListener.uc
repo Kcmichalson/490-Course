@@ -10,6 +10,7 @@
 //    - Hides the Photobooth / Poster button (m_PosterButton) so the guest cannot leave
 //      the summary flow into the campaign photobooth.
 //    - Relabels NavHelp.ContinueButton to "MAIN MENU".
+//    - 1.0.13: keeps the screen's values for this launch (X2TC_LastMission.Capture).
 //    - Returns the guest to the main menu (X2TC_CoopSession.LeaveAsGuest) when the
 //      summary screen closes (OnRemoved).
 //
@@ -52,6 +53,9 @@ event OnInit(UIScreen Screen)
 	}
 
 	`log("Coop mission end (guest): customized vanilla UIMissionSummary (MAIN MENU button, photobooth skipped)", , 'X2TC');
+
+	// 1.0.13 (co-op room R3 part 1): keep this screen's values for the room's panel.
+	class'X2TC_LastMission'.static.Capture(Summary);
 }
 
 event OnRemoved(UIScreen Screen)

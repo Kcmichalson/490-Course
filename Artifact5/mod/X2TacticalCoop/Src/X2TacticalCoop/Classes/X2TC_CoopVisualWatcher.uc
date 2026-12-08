@@ -25,6 +25,8 @@
 //      for a concealed friendly soldier (L52-58); that camera is removed once the action
 //      has completed (not before: the action waits for it to arrive, and an outside
 //      removal doesn't mark it arrived, X2Camera_FollowMovingUnit.uc L68-72, L244-248).
+//      1.0.13: with it ON and smart follow on, that same stock camera is removed for the
+//      moves smart follow skips (this PC's own plain moves), so concealed moves match.
 //      Differences from stock: the stock action waits for its camera to arrive before the
 //      move goes on (L77-80); the watcher can't hold the action. A unit newly selected by
 //      the player is skipped, as in the stock action.
@@ -52,7 +54,7 @@
 
 class X2TC_CoopVisualWatcher extends Actor dependson(X2GameRulesetVisibilityInterface, X2AbilityTemplate);
 
-const MAX_LOG_LINES = 30;
+const MAX_LOG_LINES = 300; // 1.0.13: was 30; lines appear only with Verbose on
 
 struct CoopFogReveal
 {
@@ -245,7 +247,12 @@ function WatchCamera(XComGameStateVisualizationMgr VisMgr, X2Action Tree)
 			continue;
 		}
 		HandledCameras.AddItem(CameraAction);
-		if (CameraAction.FollowCamera != none || CameraAction.bNewUnitSelected || CameraAction.AbilityToFrame == none)
+		if (CameraAction.FollowCamera != none)
+		{
+			DropSkippedStockCamera(VisMgr, Tree, CameraAction); // 1.0.13
+			continue;
+		}
+		if (CameraAction.bNewUnitSelected || CameraAction.AbilityToFrame == none)
 		{
 			continue;
 		}
@@ -332,6 +339,41 @@ function DropStockFollowCameras(XComGameStateVisualizationMgr VisMgr, X2Action T
 		`CAMERASTACK.RemoveCamera(CameraAction.FollowCamera);
 		WatchLog("follow cam off: removed the game's own follow camera for unit" @ SourceUnit.ObjectID);
 	}
+}
+
+// 1.0.13: FOLLOW CAM ON with "Camera: skip following own moves" on. The game still makes
+// its own follow camera for a concealed friendly soldier in multiplayer
+// (X2Action_CameraFollowUnit.uc L52-58), so the skip didn't apply to concealed moves.
+// Remove that camera for the moves the skip covers, unless the stock remove already ran.
+function DropSkippedStockCamera(XComGameStateVisualizationMgr VisMgr, X2Action Tree, X2Action_CameraFollowUnit CameraAction)
+{
+	local array<X2Action> RemoveNodes;
+	local X2AbilityTemplate AbilityTemplate;
+	local XComGameState_Unit SourceUnit;
+	local int j;
+
+	if (!class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_SMART_CAMERA)
+		|| CameraAction.AbilityToFrame == none || `CAMERASTACK == none)
+	{
+		return;
+	}
+	SourceUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(CameraAction.AbilityToFrame.InputContext.SourceObject.ObjectID));
+	AbilityTemplate = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate(CameraAction.AbilityToFrame.InputContext.AbilityTemplateName);
+	if (!ShouldSkipSmartCamera(SourceUnit, AbilityTemplate))
+	{
+		WatchLog("game's own follow camera kept for unit" @ CameraAction.AbilityToFrame.InputContext.SourceObject.ObjectID @ "(" $ CameraAction.AbilityToFrame.InputContext.AbilityTemplateName $ ")");
+		return;
+	}
+	VisMgr.GetNodesOfType(Tree, class'X2Action_CameraRemove', RemoveNodes);
+	for (j = 0; j < RemoveNodes.Length; j++)
+	{
+		if (RemoveNodes[j] != none && RemoveNodes[j].bCompleted && RemoveNodes[j].StateChangeContext == CameraAction.StateChangeContext)
+		{
+			return; // the stock remove already took it off the stack
+		}
+	}
+	`CAMERASTACK.RemoveCamera(CameraAction.FollowCamera);
+	WatchLog("skip own moves: removed the game's own follow camera for unit" @ SourceUnit.ObjectID @ "(" $ CameraAction.AbilityToFrame.InputContext.AbilityTemplateName $ ", concealed=" $ SourceUnit.IsConcealed() $ ")");
 }
 
 // 1.0.7 smart follow: skip plain non-attack moves by the local player's own units (you

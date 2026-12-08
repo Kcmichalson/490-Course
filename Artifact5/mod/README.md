@@ -67,6 +67,8 @@ X2TacticalCoop/Src/X2TacticalCoop/Classes/  UnrealScript classes (34):
                                               player watches
     X2TC_CoopPauseListener                    the pause menu pauses as in single player
     X2TC_CoopSummaryListener                  partner post-mission UIMissionSummary -> MAIN MENU (1.0.7)
+    X2TC_LastMission                          keeps the partner's last summary values for this launch,
+                                              for the co-op room (1.0.13; logged, not shown yet)
   Start-up and diagnostics
     X2DownloadableContentInfo_X2TacticalCoop  the version (X2TC_VERSION); after templates are created:
                                               the loaded and version lines, Skulljack calc, and session-only rules

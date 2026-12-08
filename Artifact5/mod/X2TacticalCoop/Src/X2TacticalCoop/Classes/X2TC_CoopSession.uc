@@ -3605,10 +3605,15 @@ static function LogNetDiagnostics(string Why)
 {
 	local WorldInfo World;
 	local XComEngine Engine;
+	local XComGameState_BattleData BattleData;
 
 	World = class'WorldInfo'.static.GetWorldInfo();
 	Engine = `XENGINE;
+	// 1.0.13: the battle's own multiplayer flag (XComGameState_BattleData.uc L870-873; set
+	// only by the MP lobby, UIMPShell_Lobby.uc L645). LWOTC's MP checks could use it.
+	BattleData = XComGameState_BattleData(`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_BattleData', true));
 	`log("Coop diagnostics (" $ Why $ "): engine multiplayer game=" $ (Engine != none && Engine.IsMultiPlayerGame())
+		@ "battle data multiplayer=" $ (BattleData != none ? string(BattleData.IsMultiplayer()) : "no battle data")
 		@ "net mode=" $ (World != none ? string(World.NetMode) : "none")
 		@ "class overrides=0", , 'X2TC');
 }
@@ -4362,6 +4367,7 @@ function bool GuestOrderPending(string What, int UnitID)
 		if (UnitVisualizer != none && `XCOMVISUALIZATIONMGR != none && `XCOMVISUALIZATIONMGR.IsActorBeingVisualized(UnitVisualizer))
 		{
 			`log("Coop guest:" @ What @ "for unit" @ UnitID @ "not sent: unit" @ UnitID @ "is still animating", , 'X2TC');
+			class'X2TC_CoopStatus'.static.Show("unit" @ UnitID @ "is still moving: order not sent", true); // 1.0.13
 			return true;
 		}
 		return false;

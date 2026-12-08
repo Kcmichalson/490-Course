@@ -11960,3 +11960,54 @@ dependson (UIChallengeMode_SquadSelect.uc). Not built or tested.
       for, as a control and a second route; it logs only a message's length.
     - **How It Was Verified:** syntax and line-ending checks; the SDK lines above. Not
       built or tested.
+
+### 2026-12-07 — Session 17 (continued, Claude): 1.0.13 four-part test build (not built or tested)
+Game build 8270065. No test.
+
+**Planned:** plans/patch-1013-plan.md. Kc asked for several separate things to test in
+one run; Kc picked all four: the BattleData flag log, dropped-click messages, the
+last-mission capture (room R3 part 1), and the concealed own-move camera.
+
+**Changed:**
+- X2TC_CoopSession.uc: LogNetDiagnostics also logs `battle data multiplayer=`
+  (XComGameState_BattleData.IsMultiplayer, SDK L870-873), so the existing "host
+  started" and "guest follower installed" lines answer the LWOTC question.
+  GuestOrderPending's "still animating" branch now shows a status line too.
+- X2TC_CoopInput.uc: a partner's left-click while input is off shows why on the status
+  line (catching up / not XCOM's turn / controls off), unless a pause screen, dialog or
+  aim is up. New InputOffText. What is sent doesn't change.
+- X2TC_LastMission.uc (new): reads the partner's summary screen values as its
+  single-player OnInit does (UIMissionSummary.uc L100-185: 18 strings, the status, the
+  enemies killed / total; I'd said 17 strings and 2 numbers before) and keeps them in
+  config variables that are never saved (launch only). Logs them; nothing on screen.
+- X2TC_CoopSummaryListener.uc: OnInit calls X2TC_LastMission.Capture.
+- X2TC_CoopVisualWatcher.uc: with FOLLOW CAM on and "Camera: skip following own moves"
+  on, the game's own follow camera (made for concealed friendly soldiers in
+  multiplayer, X2Action_CameraFollowUnit.uc L52-58) is removed for the moves the skip
+  covers (new DropSkippedStockCamera). Watcher log cap 30 → 300 lines (Verbose only).
+- X2DownloadableContentInfo_X2TacticalCoop.uc: version 1.0.13.
+- checklists/patch-1013.md; mod/README.md (X2TC_LastMission row).
+
+**Problems:** a Python edit failed on a `\C` escape before writing anything; redone with
+the Edit tool.
+
+**Checks:** `python -I tools/check_unrealscript.py` over the 6 changed classes: 0
+problems. CRLF, no trailing spaces. SDK: XComGameStateHistory.uc L384
+(GetSingleGameStateObjectForClass, AllowNULL); XGGameData.uc L513
+(GeneratedMissionData); XComGameState_HeadquartersXCom.uc L7387; UIUtilities_Strategy.uc
+L105; X2MissionTemplate.uc L13; UI_Definitions.uc (EUIState). Not built or tested.
+
+- **Session 17 prompt log (continued):**
+  - **Prompt:** "Can you build other things? I'd like to test a bunch of things at once
+    but each different so they don't step on eachother. Log can be as large as it needs
+    to be with verbose on"
+    - **Provided:** four options (AskUserQuestion).
+  - **Prompt (answer):** all four selected: BattleData flag log, dropped-click message,
+    last-mission capture, concealed camera fix.
+    - **Provided:** plans/patch-1013-plan.md, 1.0.13 (above), checklists/patch-1013.md.
+    - **Misreads / rule breaks:** none. The plan first said "no new files in the mod";
+      I added X2TC_LastMission to keep one purpose per class and updated the plan.
+      I raised the watcher's log cap, which Kc's "log can be as large as it needs to
+      be" covers.
+    - **How It Was Verified:** syntax and line-ending checks; the SDK lines above. Not
+      built or tested.

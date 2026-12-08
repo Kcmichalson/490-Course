@@ -37,6 +37,10 @@
 //    Engine\Classes\Actor.uc                   (SetTimer with an object L2164,
 //                                               GetALocalPlayerController L2463)
 //    XComGame\Classes\XComOnlineGameSettings.uc (GetMaxSquadCost L94-99)
+//    Engine\Classes\OnlinePlayerInterface.uc   (1.0.12 probe: OnReceivedGameInvite L832-848,
+//                                               OnFriendMessageReceived L897-913)
+//    Engine\Classes\OnlineGameSettings.uc      (OwningPlayerName L61, OwningPlayerId L64)
+//    Engine\Classes\OnlineSubsystem.uc         (PlayerInterface L23, UniqueNetIdToString L1395)
 //
 //  The listener keeps no reference to a screen or another actor, so it can't hold a
 //  level in memory across a map change.
@@ -148,6 +152,50 @@ function RegisterForInvites()
 	OnlineSub.GameInterface.ClearGameInviteAcceptedDelegate(LocalUserNum, OnInviteAccepted);
 	OnlineSub.GameInterface.AddGameInviteAcceptedDelegate(LocalUserNum, OnInviteAccepted);
 	`log("Invite listener registered for local user" @ LocalUserNum, , 'X2TC');
+
+	// 1.0.12, co-op room probe (plans/coop-room-plan.md, R1; logging only): does the game
+	// hear about an invite before the player accepts it?
+	if (OnlineSub.PlayerInterface != none)
+	{
+		OnlineSub.PlayerInterface.ClearReceivedGameInviteDelegate(LocalUserNum, OnInviteReceivedProbe);
+		OnlineSub.PlayerInterface.AddReceivedGameInviteDelegate(LocalUserNum, OnInviteReceivedProbe);
+		OnlineSub.PlayerInterface.ClearFriendMessageReceivedDelegate(LocalUserNum, OnFriendMessageProbe);
+		OnlineSub.PlayerInterface.AddFriendMessageReceivedDelegate(LocalUserNum, OnFriendMessageProbe);
+		if (class'X2TC_CoopFixes'.static.Verbose()) `log("Invite probe: listening for invites and friend messages that arrive", , 'X2TC');
+	}
+	else if (class'X2TC_CoopFixes'.static.Verbose())
+	{
+		`log("Invite probe: no player interface; not listening", , 'X2TC');
+	}
+}
+
+// 1.0.12 probe: the engine's "invite received" callback (OnlinePlayerInterface.uc
+// L832). Logging only.
+function OnInviteReceivedProbe(byte LocalUserNum, string InviterName)
+{
+	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Invite probe: invite RECEIVED (not yet accepted) from" @ InviterName @ "(on the main menu=" $ IsOnMainMenu() $ ")", , 'X2TC');
+}
+
+// 1.0.12 probe: a Steam friend message arrived (OnlinePlayerInterface.uc L897), in case
+// an invite comes this way. Logging only; the text and the sender are not logged.
+function OnFriendMessageProbe(byte LocalUserNum, UniqueNetId SendingPlayer, string SendingNick, string Message)
+{
+	if (class'X2TC_CoopFixes'.static.Verbose()) `log("Invite probe: a Steam friend message arrived (" $ Len(Message) @ "chars; text and sender not logged; on the main menu=" $ IsOnMainMenu() $ ")", , 'X2TC');
+}
+
+// 1.0.12 probe: who hosts an accepted invite (OnlineGameSettings.uc L61, L64). The room
+// will need the host's ID; only whether it's there is logged, not the ID.
+static function LogInviteHost(const out OnlineGameSearchResult InviteResult)
+{
+	local UniqueNetId HostId, EmptyId;
+
+	if (!class'X2TC_CoopFixes'.static.Verbose() || InviteResult.GameSettings == none)
+	{
+		return;
+	}
+	HostId = InviteResult.GameSettings.OwningPlayerId;
+	`log("Invite probe: the invite's host is" @ InviteResult.GameSettings.OwningPlayerName @ "(Steam ID present="
+		$ (class'OnlineSubsystem'.static.UniqueNetIdToString(HostId) != class'OnlineSubsystem'.static.UniqueNetIdToString(EmptyId)) $ ")", , 'X2TC');
 }
 
 // Called by the online subsystem when the player accepts an invite. The check runs
@@ -162,6 +210,7 @@ function OnInviteAccepted(const out OnlineGameSearchResult InviteResult, bool bW
 	local int SquadCost;
 
 	`log("Invite accepted callback: success=" $ bWasSuccessful @ "has game settings=" $ (InviteResult.GameSettings != none), , 'X2TC');
+	LogInviteHost(InviteResult); // 1.0.12 probe
 
 	// After CO-OP: JOIN (STEAM), the invite is a co-op invite; the session joins it.
 	Session = class'X2TC_CoopSession'.static.FindSession();

@@ -11685,3 +11685,278 @@ on the stack only logs a line (X2CameraStack.uc L307). Not built or tested.
     - **Misreads / rule breaks:** none.
     - **How It Was Verified:** unique-match edits; CRLF and no trailing
       spaces.
+
+### 2026-12-07 — Session 17 (Claude): catch-up, 1.0.9 code re-read, 15a/15b plan drafted (no code)
+- **Agent:** Claude (Opus 5.5). On a machine without the D: drive (no game, SDK,
+  appmanifest or local/m7-logs here), so no build ID read and no SDK lines checked
+  this session. No test.
+- **1.0.9 re-read before Kc's run (code only):** DropStockFollowCameras
+  (X2TC_CoopVisualWatcher.uc L293-335), KeepPathingVisible and
+  RefreshPathingIfNeeded (X2TC_CoopReplayMgr.uc L645-751), LogMoveState (L586-635).
+  No bug found. Notes:
+  - Hiding the path for a spent soldier also hides the move-range borders and cover
+    icons (HidePathingUI); they come back through UpdateTutorialControls (L426) once
+    a soldier who can act is selected, as after a move. UnitCanAct(none) is false, so
+    a missing unit takes the hide branch (harmless).
+  - Gap, not in 1.0.9's scope: with FOLLOW CAM ON and "skip following own moves"
+    ticked, the game's own camera for a concealed soldier's move isn't dropped
+    (DropStockFollowCameras runs only with FOLLOW CAM OFF). Guess: own moves still
+    follow while concealed with that switch on.
+- **LWOTC research (goal 6b):** not run. No LWOTC clone in local/refs (only the
+  Highlander), and the roadmap's "the PC has the clone" can't be checked here.
+- **15a/15b plan:** drafted in chat, not approved, not saved to plans/.
+- **Changed:** LOG.md only.
+- **Session 17 prompt log:**
+  - **Prompt:** "Hello please catch up with the current progress of the mod and what
+    needs to be developed."
+    - **Provided:** a summary from LOG.md, SPEC.md and plans/stretch-roadmap.md
+      (1.0.5 on the Workshop, 1.0.8 half-tested, 1.0.9 written and untested, the
+      1.1 and post-1.1 lists). No files changed.
+    - **Misreads / rule breaks:** none.
+  - **Prompt:** "I won't be able to test it for another few hours, so let's develop
+    where we can and what's safe."
+    - **Provided:** the 1.0.9 re-read above, the LWOTC blocker, and a 15a/15b plan
+      for approval. No code.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** code reading of the functions cited; owner memory
+      (X2TC_CoopOwnerMemory.uc, X2TC_CoopSession.uc L1921-1964) and the 1.0.3
+      NullConfig entries (LOG.md 2026-12-01) read for the plan. Not built or tested.
+  - **Prompt:** "The SDK and the game are both present on this machine's C drive at
+    C:\Program Files (x86)\Steam\steamapps\common\. I have attached the LWOTC ref. How
+    would the ownership file work? Would it assign unique soldier IDs to a person? Or is
+    there a better way to handle that. It would be annoying if it bloated but I suppose
+    even if it goes a few hundred lines long it shouldn't be too bad."
+    - **Provided:** confirmed buildid 8270065 (C:\Program Files (x86)\Steam\steamapps\appmanifest_268500.acf) and local/refs/lwotc-1.1.0. Explained owner memory in chat:
+      one entry per soldier (campaign start time, unit object ID, P1 or P2), no person
+      recorded (the mod doesn't track who the partner is: no Steam ID or name in the
+      session code). Options for Kc: prune (P2 entries only, drop dead soldiers, keep the
+      last few campaigns), tag entries with a partner ID the guest's mod makes once, or
+      keep it in the save (Kc ruled that out earlier). No code.
+    - **Problems:** an `ls` of my own memory folder (outside Artifact5/) was denied; I
+      didn't save the C: paths to memory and tried no other route.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** X2TC_CoopOwnerMemory.uc (whole file),
+      X2TC_CoopOwnership.uc L1-107 (the unit value is eCleanup_BeginTactical), a grep of
+      the mod for any partner identity (none). Size figures are estimates, not measured.
+  - **Prompt:** "should probably add a cap of say, 100 kb, just incase someone does a lot
+    of games with it, deleting the oldest entries first. Or the last 3 campaigns also
+    works, whichever is easier to code. Make that into a plan."
+    - **Provided:** a 1.0.10 plan in chat (not approved, not saved to plans/): owner
+      memory moved to X2TacticalCoop_NullConfig, P2-only entries, the last 3 campaigns
+      kept (chosen over 100 KB because script can't read a file's size), one call in
+      HostRecallOwners, mod/README.md, a checklist, and the 15b stage-2 test. Open points
+      listed for Kc.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** a grep of the repo for every use of the owners file and
+      class (mod/README.md L40-42, the shipped ini, X2TC_CoopSession.uc L528, L1926,
+      L1930, L1955). Not built or tested.
+
+### 2026-12-07 — Session 17 (continued, Claude): 1.0.10 owner memory (not built or tested)
+Game build 8270065 (C:\Program Files (x86)\Steam\steamapps\appmanifest_268500.acf; this
+machine has the game and SDK on C:). No test.
+
+**Planned:** plans/patch-1010-plan.md, approved by Kc ("Looks good [...] you can save
+that plan").
+
+**Changed:**
+- X2TC_CoopOwnerMemory.uc: `config(X2TacticalCoop_NullConfig)` (was
+  X2TacticalCoopOwners); `MAX_CAMPAIGNS = 3`; Remember keeps P2 lines only (P1 removes
+  the line); new UseCampaign and OrderAndPrune (this campaign's lines moved to the end,
+  campaigns older than the last 3 dropped, file written only on a change); header.
+- X2TC_CoopSession.uc: HostRecallOwners calls UseCampaign before LogSummary.
+- X2DownloadableContentInfo_X2TacticalCoop.uc: version 1.0.10 (only equality checks
+  use it: the join check, the update window, the package script).
+- mod/README.md (owner memory row), checklists/patch-1010.md.
+- Not changed: Config\XComX2TacticalCoopOwners.ini is left for Kc to delete (not created
+  this session); nothing reads it from 1.0.10.
+
+**Checks:** `python -I tools/check_unrealscript.py`: 34 files, 0 problems. CRLF, no
+trailing spaces in the changed files. SDK: StaticSaveConfig (Core\Classes\Object.uc
+L1949); Find on a string array (XComGame\Classes\SeqAct_IsUnitAGivenTemplate.uc L30).
+Not built or tested; the cap is checked by code reading only until checklist E.
+
+- **Session 17 prompt log (continued):**
+  - **Prompt:** "Looks good. It's going to be a while before we can test, so you can save
+    that plan. If you believe you can write the code accurately you can go for it,
+    otherwise we'll keep planning. I want to get as much work going forward complete as
+    possible before I post an announcement online"
+    - **Provided:** plans/patch-1010-plan.md, the code above, checklists/patch-1010.md.
+    - **Misreads / rule breaks:** the plan's open point on timing wasn't answered in
+      words; I read "go for it" as writing 1.0.10 now, on top of 1.0.9.
+    - **How It Was Verified:** syntax check, line-ending checks, the SDK lines above, a
+      grep for every use of X2TC_VERSION. Not built or tested.
+
+### 2026-12-07 — Session 17 (continued, Claude): LWOTC research (goal 6b; no code)
+Game build 8270065. Source: local/refs/lwotc-1.1.0 (Kc's copy). Code reading only.
+- **Found:** four multiplayer checks in LWOTC 1.1.0; one matters.
+  X2DownloadableContentInfo_LongWarOfTheChosen.FinalizeUnitAbilitiesForInit returns early
+  when `XENGINE.IsMultiplayerGame()` (L1874), so units created after HOST miss the
+  infiltration modifier, rebel upgrades, weapon binding of enemy abilities, the evac
+  flare ability and the Banisher's knife swap. The other three are the Toolbox options
+  menu (uses BattleData, guess: full menu in co-op), Perfect Information's shot wings
+  (display only), and XModBase's flank crit (covered by X2TC_CoopRulesEffect, by code
+  reading).
+- **Strong guess:** `BattleData.IsMultiplayer()` is false in co-op (only the MP lobby
+  sets it, SDK UIMPShell_Lobby.uc L645), so it's the check to ask LWOTC to use.
+- **No license file** for LWOTC itself; no LWOTC code used.
+- **Changed:** research/lwotc.md (new, with a draft message, not sent), research/README.md,
+  plans/stretch-roadmap.md (LWOTC section).
+- **Session 17 prompt log (continued):**
+  - **Prompt:** "how are older soldiers removed after 3 campaigns? Sure, go ahead with the
+    research. I have been told that quote [a Discord exchange, 12/5/2026: Styrium [MEME]:
+    "Ted [LWOTC dev] is open to adding more hooks and stuff"; sdark [X2M]: "Ye You can ask
+    ted if it's posible"; Zelfana [MEME]: "if it's that simple"]"
+    - **Provided:** how pruning works (in chat); the LWOTC research above. The quote is
+      recorded as Kc reported it; nothing else about these people is assumed.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** greps of all LWOTC .uc files for multiplayer checks; reads
+      of each check in context, LWOTC's XComEngine.ini overrides and the weapon-ability
+      config; SDK XComGameState_BattleData.uc L870-873, UIMPShell_Lobby.uc L645,
+      X2AbilityToHitCalc_StandardAim.uc L766-775; our X2TC_CoopRulesEffect.uc L52, L64.
+      Not tested in game.
+  - **Prompts (chat only, no files changed at the time):** "And to confirm one of the
+    prior versions has the lobby system right? Also *how* are the campaigns pruned? [...]
+    What else is in the roadmap that could be included before LWOTC compatibility?";
+    "[screenshot of a draft check with `local boolean isMultiplayerConnection = false`]
+    like this?"; "does this code not use getters/setters"; "[Discord screenshot with
+    SurferJay] how to continue this on just to let on that I know what I'm doing";
+    "Where do you find these code? [...]"; "where is
+    XComGameState_BattleData.IsMultiplayer() ever stated?"; "[screenshot of
+    XComGameState_BattleData.uc L870-873] What could I write with this ss"
+    - **Provided:** no version has a lobby (14a is planned only); pruning is the mod's
+      own OrderAndPrune plus the engine's StaticSaveConfig, no outside script; the
+      remaining roadmap items; why the draft check wouldn't compile and the BattleData
+      version; how getters and game-state changes work in this code; draft Discord
+      replies for Kc to send; file paths and lines (LWOTC L1864/L1874, Toolbox L184-187,
+      SDK XComGameState_BattleData.uc L870-873, UIMPShell_Lobby.uc L645, every
+      IsMultiplayer() call in UIMissionSummary.uc). Checked `XComLWTuple` in LWOTC
+      (178 uses in 24 files of LW_Overhaul) before Kc kept it in a reply.
+    - **Misreads / rule breaks:** I said a config switch would make LWOTC a build
+      dependency for every player; SurferJay's soft-dependency notes (next prompt) show
+      it needn't. Corrected in research/lwotc.md. The partner's mission summary taking
+      the single-player path is offered as a hint that bMultiplayer is false in co-op,
+      labelled a guess.
+    - **How It Was Verified:** greps of the SDK, LWOTC and the mod for the lines cited.
+  - **Prompt:** "Also they wrote this, could be useful if you didn't know already. [SurferJay
+    on soft dependencies: set LWOTC's config by INI if Fireteam's loads after it, or build
+    against a stub and gate the call behind IsModActive; what CTDs] Anyway..back to the
+    goals. Mod list helper could be good, yeah. Coop room is a priority. Push goals 7 and
+    8 to post 1.2"
+    - **Decision (Kc):** co-op room (14a) is the priority; the mod-list helper is next;
+      goals 7 and 8 move to after 1.2.
+    - **Provided:** research/lwotc.md (soft-dependency section, with my correction);
+      plans/stretch-roadmap.md (7 and 8 after 1.2, the mod-list helper moved up, the next
+      items); a read of the invite, leave and mod-check code and the SDK's Steam invite
+      calls; draft plans for the room and the helper in chat (not approved, not saved).
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** X2TC_InviteListener.uc header; X2TC_CoopSession.uc
+      OnSteamInviteAccepted, ShowGuestLeaveDialog, LeaveAsGuest, MaybeFinishContentCheck,
+      ContentDifference; SDK OnlinePlayerInterface.uc L580, L616, L832-848, L858,
+      OnlineSubsystemSteamworks.uc L2858, Helpers.uc L96-104 (no Workshop ID call);
+      Highlander CHModDependency.uc L59-130 (DisplayName). Not built or tested.
+
+### 2026-12-07 — Session 17 (continued, Claude): 1.0.11 mod-list helper, stage A (not built or tested)
+Game build 8270065. No test.
+
+**Planned:** plans/patch-1011-plan.md, approved by Kc ("that mod difference thing seems
+sensible for me, go for it. Figure out in what stage each part can be implemented").
+Stages: A COPY LIST and a host message (this build); B readable mod names (needs
+building against the Highlander, a toolchain change; later); C Workshop links (no
+script call found for a mod's Workshop ID in the SDK or the Highlander).
+
+**Changed:**
+- X2TC_CoopSession.uc: new ShowContentMismatch (OK and COPY LIST; COPY LIST is the
+  dialog's cancel button), OnContentMismatchDialog (CopyToClipboard, a log line, the
+  status "mod list copied"), ContentDifferenceLines (the whole difference, one item per
+  line, Chr(10) line breaks), var ContentCopyText. The guest's mismatch message uses it;
+  the host now shows the same message (before: a log line only).
+- X2DownloadableContentInfo_X2TacticalCoop.uc: version 1.0.11.
+- checklists/patch-1011.md.
+- plans/stretch-roadmap.md goal 14: Kc's answers and stages R1 (invite probe), R2 (the
+  room), R3 (last mission beside the room). Not approved as a plan yet.
+- research/lwotc.md: SurferJay's notes on building against another mod and the struct
+  gotcha, with what it would mean under AGENTS.md.
+
+**Checks:** `python -I tools/check_unrealscript.py`: 34 files, 0 problems. CRLF, no
+trailing spaces. SDK: CopyToClipboard (Engine PlayerController.uc L509); dialog action
+names (UIDialogueBox.uc L430-469). Note: Esc on the dialog is its cancel button too, so
+Esc also copies (guess from the same lines). Not built or tested.
+
+- **Session 17 prompt log (continued):**
+  - **Prompt:** "Would it be possible to have the prior mission details shown on the side?
+    [...] if that's too much that can be a stretch. Don't bother with IP retrying
+    currently. [...] Ideally the host if possible, otherwise any XCOM 2 invite. that mod
+    difference thing seems sensible for me, go for it. Figure out in what stage each part
+    can be implemented."
+    - **Decision (Kc):** no IP retry in the room; auto-join the host's invites, else any;
+      the last-mission panel wanted, or a stretch; build the mod-list helper.
+    - **Provided:** the 1.0.11 plan, code and checklist above; the room's stages in the
+      roadmap, with R3 for the last-mission panel.
+    - **Misreads / rule breaks:** none. I first wrote "\n" for line breaks, then switched
+      to Chr(10) because I'm not sure the compiler treats "\n" as an escape.
+    - **How It Was Verified:** syntax and line-ending checks; the SDK lines above;
+      OnlineGameSettings.uc L61, L64; XComGameState_Unit.uc L706, L3393, L4575, L6589;
+      UIUtilities_Image.uc L185. Not built or tested.
+  - **Prompt (mid-task):** "Also note what they just said here [SurferJay: how to build
+    against another mod (XComEngine.ini NonNativePackages and ModEditPackages, a stub
+    in SrcOrig, not the whole LW stack); Zelfana: a variable of another mod's struct
+    anywhere; an earlier thread Kc linked on the struct gotcha]"
+    - **Provided:** research/lwotc.md, with a note that adding to SrcOrig and the SDK's
+      config would need a plan and Kc's toolchain decision under AGENTS.md.
+    - **Misreads / rule breaks:** none.
+  - **Prompt:** "When you're done with the plan, tell me what the struct gotcha means for
+    the future, what happened and how they resolved it."
+    - **Provided:** in chat: what happened in SurferJay's thread, Zelfana's fix (no
+      struct-typed variable; index into the array), the three load/crash cases, and
+      what it means for a soft dependency on LWOTC (gated function, no LWOTC structs, a
+      run without LWOTC in the checklist). The "why" was labelled my reading, not
+      verified. No files changed then.
+    - **Misreads / rule breaks:** none.
+  - **Prompt:** "[mock-up: over the main menu, 'spinning xcom logo or something',
+    'Waiting for X's Invite', a 'copy of end of round screen showing enemy kills turns
+    taken, allies injured/killed, and rating etc', 'maybe actually just have this
+    centered', a 'Disconnect' button] Actually Just keep the last mission lobby thing
+    identical to the one that currently shows at the end of a level if possible, like
+    this"
+    - **Decision (Kc):** the room's last-mission panel is the game's own end-of-mission
+      screen, centred, with the waiting text, a spinner and a button.
+    - **Provided:** plans/stretch-roadmap.md goal 14 (R3): how it can be identical
+      (capture the 19 values the screen sends its Flash panel at mission end; show them
+      again with a UIMissionSummary subclass that skips the battle reads), and what to
+      check at plan time. No code.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** SDK UIMissionSummary.uc L61-190, L291-617, L790-818.
+
+### 2026-12-07 — Session 17 (continued, Claude): co-op room plan; 1.0.12 invite probe (not built or tested)
+Game build 8270065. No test.
+
+**Planned:** plans/coop-room-plan.md. Kc approved R1 (the probe) and set the room's
+layout: the spinner at the top centre above the room's panel at the default rate, the
+button labelled LEAVE. R2 and R3 get their details before code.
+
+**Changed:**
+- X2TC_InviteListener.uc: RegisterForInvites also registers OnInviteReceivedProbe
+  (OnReceivedGameInvite) and OnFriendMessageProbe (OnFriendMessageReceived); new
+  LogInviteHost, called from OnInviteAccepted (host name, and whether a Steam ID is
+  present; the ID isn't logged). All behind Verbose. Friend messages: only their length
+  is logged, not the text or sender. Header updated.
+- X2DownloadableContentInfo_X2TacticalCoop.uc: version 1.0.12.
+- checklists/patch-1012.md.
+
+**Checks:** `python -I tools/check_unrealscript.py`: 34 files, 0 problems. CRLF, no
+trailing spaces. SDK: OnlinePlayerInterface.uc L832-848, L897-913; OnlineGameSettings.uc
+L61, L64; OnlineSubsystem.uc L23, L59, L1395; a game class using UniqueNetId without a
+dependson (UIChallengeMode_SquadSelect.uc). Not built or tested.
+
+- **Session 17 prompt log (continued):**
+  - **Prompt:** "[mock-up with the spinner moved above the room's panel] okay move the
+    spinner so that it spins at the default rate above the coop interface, if that's
+    possible. 'Leave', sure. And go ahead. Create the probe. I will test it once I get
+    home"
+    - **Decision (Kc):** spinner above the panel at the default rate; the button is
+      LEAVE; R1 approved.
+    - **Provided:** plans/coop-room-plan.md, the probe, checklists/patch-1012.md.
+    - **Misreads / rule breaks:** none. I added a friend-message probe Kc didn't ask
+      for, as a control and a second route; it logs only a message's length.
+    - **How It Was Verified:** syntax and line-ending checks; the SDK lines above. Not
+      built or tested.

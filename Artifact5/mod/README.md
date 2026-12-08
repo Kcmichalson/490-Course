@@ -38,9 +38,9 @@ X2TacticalCoop/Src/X2TacticalCoop/Classes/  UnrealScript classes (34):
   Ownership and rules
     X2TC_CoopOwnership                        who owns each soldier (P1 host, P2 partner); can-act checks
     X2TC_CoopOwnerMemory                      the host's per-campaign list of soldiers given to the partner,
-                                              in the mod's own config file
-                                              (Config\XComX2TacticalCoopOwners.ini ships empty; never
-                                              change it between releases), not in the save
+                                              saved in X2TacticalCoop_NullConfig.ini in the player's
+                                              config folder (no shipped default; P2 soldiers only;
+                                              the last 3 campaigns hosted), not in the save
     X2TC_CoopMindControlGroup                 moves a hacked or mind-controlled unit out of its old AI group
     X2TC_CoopSPRules                          units created mid-mission keep their single-player abilities
     X2TC_CoopRulesAbility, X2TC_CoopRulesEffect  hidden passive: flanking crit and suppression as in

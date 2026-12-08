@@ -315,6 +315,7 @@ var bool bSteamJoinStarted;    // guest: joining the host's Steam session
 var float SteamJoinStartTime;  // 0.8.7: RealTimeSeconds when that join started
 var bool bStockInviteHandlerOff; // guest: the game's own invite handler is taken off
 var bool bContentMismatch;     // both: the other game's mods or DLC differ (by name)
+var string ContentCopyText;    // 1.0.11: the whole difference, for the dialog's COPY LIST
 var bool bHostHandshakeStarted; // host: ping handshake initialized for this connection
 var bool bHostContentPartsSent; // host: X2TC_ContentPart pieces sent for this connection
 var bool bGuestContentPartsSent; // guest: X2TC_ContentPart pieces sent
@@ -1923,6 +1924,7 @@ function HostRecallOwners()
 	local array<XComGameState_Unit> Squad;
 	local int i, Remembered;
 
+	class'X2TC_CoopOwnerMemory'.static.UseCampaign(); // 1.0.10: newest campaign last, last 3 kept
 	class'X2TC_CoopOwnerMemory'.static.LogSummary();
 	class'X2TC_CoopOwnership'.static.GetSquad(Squad);
 	for (i = 0; i < Squad.Length; i++)
@@ -2852,6 +2854,10 @@ function MaybeFinishContentCheck()
 			FullDiff = ContentDifference(LocalList, OtherContent, "host", "guest");
 			`log("Coop host: CONTENT MISMATCH (mods or DLC by name):" @ FullDiff $ "; the history will not be sent", , 'X2TC');
 			bPendingHistoryRequest = false;
+			// 1.0.11: the host sees the message too, with COPY LIST
+			DialogDiff = ContentDifference(LocalList, OtherContent, "This PC", "Partner", CONTENT_DIFF_DIALOG_MAX);
+			ShowContentMismatch("CO-OP: DIFFERENT MODS OR DLC", "Your partner's mods and DLC differ from this PC's (the order doesn't matter). " $ DialogDiff $ ".",
+				ContentDifferenceLines(LocalList, OtherContent, "This PC (host)", "Partner"));
 		}
 		else
 		{
@@ -2870,7 +2876,8 @@ function MaybeFinishContentCheck()
 			FullDiff = ContentDifference(OtherContent, LocalList, "host", "guest");
 			DialogDiff = ContentDifference(OtherContent, LocalList, "Host", "This PC", CONTENT_DIFF_DIALOG_MAX);
 			`log("Coop guest: CONTENT MISMATCH (mods or DLC by name):" @ FullDiff $ "; not joining", , 'X2TC');
-			ShowGuestMessage("CO-OP: DIFFERENT MODS OR DLC", "Both games need the same mods and DLC (the order doesn't matter). " $ DialogDiff $ ".");
+			ShowContentMismatch("CO-OP: DIFFERENT MODS OR DLC", "Both games need the same mods and DLC (the order doesn't matter). " $ DialogDiff $ ".",
+				ContentDifferenceLines(OtherContent, LocalList, "Host", "This PC (partner)")); // 1.0.11: COPY LIST
 		}
 		else
 		{
@@ -3039,6 +3046,49 @@ static function string ContentDifference(string ListA, string ListB, string Name
 	return Text;
 }
 
+// 1.0.11: the whole difference for COPY LIST, one item per line, with no cap.
+static function string ContentDifferenceLines(string ListA, string ListB, string NameA, string NameB)
+{
+	local array<string> A, B;
+	local string Text;
+	local int i, Count;
+	local string NL;
+
+	NL = Chr(10); // a line break in the copied text
+	ParseStringIntoArray(ListA, A, ",", true);
+	ParseStringIntoArray(ListB, B, ",", true);
+	Text = "Fireteam" @ ModVersion() @ "mod check: mods and DLC that differ (by name; the order doesn't matter)";
+	Text $= NL $ NameA @ "only:";
+	Count = 0;
+	for (i = 0; i < A.Length; i++)
+	{
+		if (B.Find(A[i]) == INDEX_NONE)
+		{
+			Text $= NL $ "- " $ A[i];
+			Count++;
+		}
+	}
+	if (Count == 0)
+	{
+		Text $= NL $ "- (none)";
+	}
+	Text $= NL $ NameB @ "only:";
+	Count = 0;
+	for (i = 0; i < B.Length; i++)
+	{
+		if (A.Find(B[i]) == INDEX_NONE)
+		{
+			Text $= NL $ "- " $ B[i];
+			Count++;
+		}
+	}
+	if (Count == 0)
+	{
+		Text $= NL $ "- (none)";
+	}
+	return Text;
+}
+
 // The mod's version (X2DownloadableContentInfo_X2TacticalCoop.X2TC_VERSION).
 static function string ModVersion()
 {
@@ -3062,6 +3112,49 @@ function ShowGuestMessage(string Title, string Text)
 	DialogData.strText = Text;
 	DialogData.strAccept = "OK";
 	PC.Pres.UIRaiseDialog(DialogData);
+}
+
+// 1.0.11: the mod-mismatch message, on either PC, with a second button, COPY LIST (the
+// dialog's cancel button: the game passes 'eUIAction_Cancel', UIDialogueBox.uc
+// L459-469). It puts CopyText, the whole difference, on the clipboard
+// (PlayerController.CopyToClipboard, Engine PlayerController.uc L509). Both buttons close
+// the dialog.
+function ShowContentMismatch(string Title, string Text, string CopyText)
+{
+	local XComPlayerController PC;
+	local TDialogueBoxData DialogData;
+
+	ContentCopyText = CopyText;
+	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	if (PC == none || PC.Pres == none)
+	{
+		return;
+	}
+	DialogData.eType = eDialog_Warning;
+	DialogData.strTitle = Title;
+	DialogData.strText = Text;
+	DialogData.strAccept = "OK";
+	DialogData.strCancel = "COPY LIST";
+	DialogData.fnCallback = OnContentMismatchDialog;
+	PC.Pres.UIRaiseDialog(DialogData);
+}
+
+function OnContentMismatchDialog(name eAction)
+{
+	local PlayerController PC;
+
+	if (eAction != 'eUIAction_Cancel')
+	{
+		return;
+	}
+	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
+	if (PC == none || ContentCopyText == "")
+	{
+		return;
+	}
+	PC.CopyToClipboard(ContentCopyText);
+	`log("Coop: mod difference copied to the clipboard (" $ Len(ContentCopyText) @ "chars)", , 'X2TC');
+	class'X2TC_CoopStatus'.static.Show("mod list copied", true);
 }
 
 // Guest: a message with one button that takes the guest back to the main menu

@@ -12,6 +12,8 @@ came from (a link, a file path and line in the SDK, or a test Kc ran).
   Kc's new wording
 - `chosen-partner.md`: why the Chosen's reveal and taunts don't play on the
   partner (read only; guesses until tested)
+- `lwotc.md`: what LWOTC's multiplayer checks skip in co-op, and the change to
+  ask its developers for (code reading; goal 6b)
 
 Quote at most a few lines of SDK source at a time, always with its path
 and line numbers. Never paste whole classes (see CLAUDE.md).

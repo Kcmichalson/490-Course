@@ -76,9 +76,9 @@ source before using them.
 | 14 | Co-op room: a waiting room in CO-OP (**post-1.1, players' request**; Kc chose 14a) | Likely (guess); auto-accept in Steam unchecked | M | — | 15d |
 | 15 | Soldier assignments that stick across restarts and stages (**post-1.1, players' request**; Kc: 15a-15b) | Likely (guess) | S-M | — | — |
 | 3 | Partner views the Avenger | Likely (dashboard); uncertain (real Avenger) | M / L | 2 | 4 |
-| 8 | Character pool sharing | Likely | M | a session | 10 |
+| 8 | Character pool sharing (**after 1.2**) | Likely | M | a session | 10 |
 | 9 | Replay export (separate mod), **far reach** | Likely (replay control); uncertain (screenshots); impossible (in-game video) | M | — | — |
-| 7 | More than two players | Uncertain (3-4); advise against 10+ | test S-M; full XL | a third PC; 1 | spectators |
+| 7 | More than two players (**after 1.2**) | Uncertain (3-4); advise against 10+ | test S-M; full XL | a third PC; 1 | spectators |
 | 4 | Avenger co-op management | Uncertain | L-XL | 2, 3 | — |
 | 10 | Shared campaign, host-saved (Kc's model) | Uncertain (likely for the early phases) | L-XL | 2, 3, 4 | — |
 | S2 | Mission results for the partner | Likely (guess) | S-M | — | — |
@@ -145,7 +145,60 @@ compromise with my earlier concern."
   JOIN BY IP retry from the room may be the fallback.
 - 14b and 14c stay as notes; 14b would still need goal 2b.
 
-**Unlocks:** 15d later (the partner present at squad select needs 14b or 2b).
+**Kc decided (2026-12-07, later):** the room is the priority. No IP retrying ("too
+small an amount of players use that"). Auto-join "Ideally the host if possible,
+otherwise any XCOM 2 invite." Wanted, or a stretch if too much: "the prior mission
+details shown on the side [...] along with the health/names of each soldier in the
+typical xcom UI".
+
+**Stages (draft; each needs its plan approved before code):**
+- **R1, a probe (log only):** register the game's "invite received" callback
+  (`OnReceivedGameInvite`, SDK OnlinePlayerInterface.uc L832; it gives only the
+  inviter's name) and log whether it fires for a Steam overlay invite on the partner's
+  main menu. Also log the host's name and ID from each accepted invite
+  (`OwningPlayerName` / `OwningPlayerId`, Engine OnlineGameSettings.uc L61, L64). One
+  Steam invite decides R2's join route.
+- **R2, the room:** a CO-OP ROOM screen (built like X2TC_CoopJoinScreen) with "Waiting
+  for <host>'s invite" and LEAVE ROOM; the partner lands in it at every session end (a
+  flag that is never saved). While it's open, an invite from the last host joins by
+  itself (through `JoinFriendGame`, L858, with the host's saved ID, if R1 shows the
+  callback fires); with no host known yet, any XCOM 2 invite. If the callback doesn't
+  fire, the room still saves every menu click, and Steam's own Accept is the one click
+  left.
+- **R3, last mission beside the room (Kc's idea):** at mission end the partner's
+  history holds the whole mission, so it can keep a short summary: operation name,
+  result, and for each soldier the name, rank, class, health, kills and status
+  (`GetFullName` L4575, `GetRank` L3393, `GetSoldierClassTemplateName` L706,
+  `GetNumKills` L6589 in XComGameState_Unit.uc). The room shows it as a side panel with
+  the game's rank and class icons (`UIUtilities_Image.GetRankIcon` L185). The
+  strategy screens' soldier rows need a loaded campaign, so the rows would be the mod's
+  own in the game's style (guess: the icon images load on the main menu; to check).
+  Kept for the launch only unless Kc wants it saved. Effort: M.
+- **Kc's mock-up (2026-12-07):** "keep the last mission lobby thing identical to the
+  one that currently shows at the end of a level if possible". Over the main menu: a
+  spinner ("spinning xcom logo or something") and "Waiting for X's Invite" at the top,
+  the end-of-mission screen (enemy kills, turns, soldiers wounded/killed, rating)
+  centred, and a "Disconnect" button below it.
+- **How "identical" can work (found, SDK UIMissionSummary.uc):**
+  - The screen's Flash panel (`/ package/gfxMissionSummary/MissionSummary`, L812) is
+    filled by one call, `SetMissionInfo`, with a status number, 17 strings and two
+    numbers (L571-617). OnInit computes them from the battle and the history
+    (L90-190), with the screen's own getters (GetEnemiesKilled L397, GetTurnsValue
+    L291, GetMissionRating L332, GetSoldiersInjured L517, GetSoldiersKilled L459...).
+  - **Capture:** at mission end, while the partner's history still holds the mission,
+    X2TC_CoopSummaryListener calls those same getters on the open screen and keeps the
+    19 values (launch only, never saved).
+  - **Show:** a new screen class that extends UIMissionSummary (a subclass, not a
+    class override) with the same Flash panel. It skips the parent's InitScreen and
+    OnInit, which read the battle and would fail on the main menu (`BATTLE()` L566,
+    CheckForAllSoldiersDead), and calls SetMissionInfo with the kept values. Same panel,
+    same layout. No photo button or CONTINUE.
+  - **The room on top:** the waiting text, the spinner and the button as a small screen
+    of the mod's own over it. With no mission yet in this launch, only the room shows.
+  - **To check at plan time:** that the summary's Flash package loads on the main menu
+    (guess: yes, screens load their package when opened); a spinner the game already
+    has (otherwise animated dots); the button's label ("Disconnect" in the mock-up;
+    nothing is connected while waiting, so maybe LEAVE ROOM; Kc decides).
 
 **First step:** the auto-accept check above (one invite test with Verbose
 on), then a plan for the room.
@@ -197,6 +250,11 @@ the request is 15a and 15b. 15c and 15d stay as notes, not part of it.
   works, held until Fireteam has a following.
 - Note: LWOTC lists bring many mods; the paced mod-list handshake passed
   with 53 mods in the 1.0.8 run (8 parts, LOG.md).
+- **Research done (2026-12-07): research/lwotc.md.** One check matters: units
+  created after HOST skip LWOTC's ability setup (infiltration modifier, weapon
+  binding). No clean fix on our side; the ask is a one-line change in LWOTC
+  (check `BattleData.IsMultiplayer()` instead). Kc (2026-12-07): "Ted [LWOTC
+  dev] is open to adding more hooks and stuff" (a Discord exchange Kc was shown).
 
 ---
 
@@ -1278,11 +1336,11 @@ Not suggested: in-game chat (Steam's overlay covers it), and turn timers
 **Phase B: foundations.**
 - **1:** merge-state test, time-boxed.
 - **11f:** the Enemy Within observation, if route 1 fails.
-- **8:** the pool paste code (out of battle). It isn't tactical, so it
-  ranks after the tactical items; Kc decides when.
+- (**8**, the pool paste code: moved to after 1.2, Kc 2026-12-07.)
 - (**2a**, auto-accept, is parked for a later iteration.)
 
-**Phase C: tactical, needs a third player.**
+**Phase C: tactical, needs a third player.** Moved to after 1.2 (Kc,
+2026-12-07: "Push goals 7 and 8 to post 1.2").
 - **7:** the third-connection test, as soon as a third player is free (Kc
   can find one in a few days). If it passes, a spectator as the third
   player.
@@ -1309,8 +1367,9 @@ Goal 4 becomes part of this, as requests, not the baton.
 - **11c:** controller for the partner (parked 2026-12-04);
 - **11e(C):** split-turn option (parked 2026-12-04);
 - **9:** the replay mod and tool;
-- **the other suggestions:** resync, map pings, mod-list helper, Ironman
-  test, friends-list join, languages.
+- **the other suggestions:** resync, map pings, Ironman test,
+  friends-list join, languages. (The mod-list helper moved up, Kc
+  2026-12-07.)
 
 **Phase F: on others' time.** **6b**, LWOTC, after their reply.
 
@@ -1321,6 +1380,14 @@ ideally"):**
 - **14a:** the co-op room (the auto-accept check first);
 - **6b research:** LWOTC's multiplayer checks (the 2026-11-30 task).
 - Listed smallest first; Kc set no order.
+
+**Update (Kc, 2026-12-07):** "Mod list helper could be good, yeah. Coop room
+is a priority. Push goals 7 and 8 to post 1.2".
+- 15a written as 1.0.10 (plans/patch-1010-plan.md; not built). 6b research
+  done (research/lwotc.md).
+- **Next, in order:** 14a, the co-op room (priority); suggestion 4, the
+  mod-list helper.
+- **After 1.2:** goal 7 (third player) and goal 8 (character pools).
 
 **Advise against:**
 - **10 or more players** (native single baseline, bandwidth, pacing).

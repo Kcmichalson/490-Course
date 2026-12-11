@@ -20,7 +20,7 @@ X2TacticalCoop/Src/X2TacticalCoop/Classes/  UnrealScript classes (34):
   Connection and session
     X2TC_CoopSession                          the co-op session: direct IP or Steam connection, history
                                               sends, partner orders, shared turn, hacks, mission end,
-                                              rejoin, teardown
+                                              rejoin, teardown (1.0.19: clears the game's OPPONENT LEFT message)
     X2TC_CoopMapCleanup                       tells the session when a co-op map is cleaned up
     X2TC_CoopPacer                            keeps the host's outgoing queue at 100 bunches or fewer
     X2TC_CoopLagLog                           times each update; its "behind" measure drives catch-up

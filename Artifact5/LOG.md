@@ -12529,3 +12529,96 @@ none redscreens, guarded). Not built or tested in game.
     - **Misreads / rule breaks:** none known.
     - **How It Was Verified:** syntax check 0 problems; CRLF scan; RemoveCamera read. The
       camera behaviour needs Kc's run.
+
+### 2026-12-10 — Session 18 (continued, Claude): 1.0.18 run read; 1.0.19 plan drafted (no code)
+Game build 8270065 (not re-read). Logs: local/m8-logs/m8-1018-pc-1.log,
+m8-1018-laptop-1.log; screenshots m8-1018-pregame-lobby.JPG, m8-1018-postgame-lobby.JPG.
+
+**Shown by the test (Kc and logs):**
+- Every checklist item passed (Kc: "Y to all"). B3: the camera no longer pulls back after Tab.
+- Room without the image: good (screenshot). Room after the mission: good (screenshot).
+- Still shown: `Coop status: disconnected from the host` at 342.39 s. The host closed the
+  session after the end frame but before the summary opened (344.28 s), so 1.0.18's
+  `bMissionEnded` check came too late.
+- On the main menu: a box titled "OPPONENT LEFT" (Kc), with Cancel and Accept doing the same
+  thing. Found as the game's own system message 12 (XComGame.int L8570-8571), queued by its
+  lost-connection code when the engine reports multiplayer (XComTacticalController.uc
+  L2688-2693). The log has no line for it, so that this code path queued it is a strong
+  guess.
+
+**Changed:** plans/patch-1019-plan.md (draft, not approved).
+
+- **Session 18 prompt log (continued):**
+  - **Prompt:** "B.3 the tug no longer is present, and the patch works. Y to all. No status
+    menu though when I got to the main menu it still says the host left. Also it says
+    "Opponent Left", a holdover from MP versus I suppose? Also this window has a cancel and
+    an accept button but they both do the same thing. Should just replace with a single
+    accept button if possible. Coop end panel looks good. Logs and images attached"
+    - **Provided:** the reading above and the 1.0.19 plan.
+    - **Misreads / rule breaks:** 1.0.18's end-of-mission check used the summary flag, which
+      is set after the host closes the session.
+    - **How It Was Verified:** the laptop log read (times cited); both screenshots viewed;
+      the game's INT localization searched (UTF-16) for the box text; SDK:
+      Engine\Classes\OnlineEventMgr.uc L27-42, L911-916; XComOnlineEventMgr.uc
+      L1670-1686; XComTacticalController.uc L2530-2546, L2670-2695;
+      XComPresentationLayerBase.uc L585-596, L671-686. Not built or tested.
+
+### 2026-12-10 — Session 18 (continued, Claude): 1.0.19 written
+**Planned:** plans/patch-1019-plan.md, approved ("Approve, write it").
+
+**Changed:**
+- X2TC_CoopSession.TearDown calls the new RemoveOpponentLeftMessage. It removes any queued
+  SystemMessage_QuitReasonOpponentDisconnected (OnlineEventMgr.IsSystemMessageQueued L911,
+  RemoveAllSystemMessagesOfType L916) and logs it. Every session end goes through
+  TearDown: LEAVE, mission end, lost host, map closing.
+- X2TC_CoopSession.OnConnectionClosed: no "disconnected from the host" line once the
+  follower's MissionEndFrameSeen >= 0, as well as once bMissionEnded.
+- Version 1.0.19; mod/README.md; checklists/patch-1019.md.
+
+**Checks:** tools/check_unrealscript.py over the 2 changed classes: 0 problems. All .uc files
+are CRLF. Not built or tested in game. A guess to watch: if the game queues the message
+after TearDown, the box would still show (the log line above would be missing then).
+
+- **Session 18 prompt log (continued):**
+  - **Prompt:** "Approve, write it"
+    - **Provided:** the 1.0.19 code above, its checklist, README, this entry.
+    - **Misreads / rule breaks:** none known.
+    - **How It Was Verified:** syntax check 0 problems; CRLF scan. The box and the line need
+      Kc's run.
+  - **Prompt:** "All looks good to me."
+    - **Provided:** this log line and the suggested commit message. No code changed.
+    - **Misreads / rule breaks:** none known. Not recorded as an in-game pass: the message
+      gives no checklist results or logs, so 1.0.19's checks (checklists/patch-1019.md)
+      stay not run until Kc reports them.
+    - **How It Was Verified:** no fix in this turn.
+
+### 2026-12-10 — Session 18 (continued, Claude): 1.0.19 run read
+Game build 8270065 (appmanifest_268500.acf, re-read). Logs: local/m8-logs/m8-1019-pc-1.log,
+m8-1019-laptop-1.log. Both 1.0.19. 0 script warnings or Accessed None in either.
+
+**Shown by the test (Kc: "All looks good"; logs):**
+- Host lost mid-mission (PC reloaded the save, PC 126.85 s): the laptop showed the mod's
+  "CO-OP: HOST DISCONNECTED" box (136.07 s), then
+  `Coop cleanup: the game's "OPPONENT LEFT" message removed (guest left)` (138.51 s), and
+  the room opened (140.76 s).
+- Mission end: the replay passed the end frame (204.35 s), the summary opened (212.53 s),
+  and the host closed (214.93 s) with **no** "disconnected from the host" line. Then
+  `... "OPPONENT LEFT" message removed` (216.38 s), and the room opened with the mission
+  panel (218.78 s).
+- The "removed" lines confirm the 1.0.18 cause: the game had queued its OPPONENT LEFT
+  message both times. Before this run, that was a guess.
+- The third run was not the checklist's C. The laptop quit the game during a new mission
+  (laptop 275.94 s), and the PC then quit (PC 272.11 s, about 9 s behind the laptop's
+  clock). Neither reached a main menu, so the PC side of C (no box on the host) has no
+  log evidence. Expected while quitting: the laptop logged "disconnected from the host"
+  and the mod's box as its own exit closed the connection.
+- The PC logged no "removed" line at any session end. Its main menu after the mission
+  (228.80 s) is consistent with no box being queued there. That is a guess; Kc reported
+  no box.
+
+- **Session 18 prompt log (continued):**
+  - **Prompt:** "Well yeah the logs are in already"
+    - **Provided:** the reading above.
+    - **Misreads / rule breaks:** in the turn before, I said the run was not reported
+      instead of checking local/m8-logs for new logs first.
+    - **How It Was Verified:** both logs read (times cited); build ID re-read.

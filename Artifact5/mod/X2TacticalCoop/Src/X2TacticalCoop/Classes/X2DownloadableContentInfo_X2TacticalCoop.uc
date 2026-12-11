@@ -21,7 +21,7 @@ class X2DownloadableContentInfo_X2TacticalCoop extends X2DownloadableContentInfo
 
 // The mod's version. Logged at load so two players can check they run the same build
 // (the game's own mods hash doesn't seem to cover file contents).
-const X2TC_VERSION = "1.0.18";
+const X2TC_VERSION = "1.0.19";
 
 static event OnPostTemplatesCreated()
 {

@@ -3547,7 +3547,26 @@ function TearDown(string Why, bool bQuietNetwork)
 	DestroySteamGame(Why);
 	class'X2TC_CoopTurnUI'.static.SyncCameraCheckbox();
 	class'X2TC_CoopCatchUp'.static.Restore(Why);
+	RemoveOpponentLeftMessage(Why);
 	ResetSession();
+}
+
+// 1.0.19: the game's lost-connection code queues its multiplayer "OPPONENT LEFT" message
+// whenever the engine reports a multiplayer game (XComTacticalController.uc L2688-2693),
+// which co-op turns on, and the next main menu showed it (Kc, 1.0.18 run). Every co-op
+// session end takes it out of the queue (OnlineEventMgr.uc L911-916). The mod's own
+// "CO-OP: HOST DISCONNECTED" box is not affected.
+static function RemoveOpponentLeftMessage(string Why)
+{
+	local XComOnlineEventMgr EventMgr;
+
+	EventMgr = `ONLINEEVENTMGR;
+	if (EventMgr == none || !EventMgr.IsSystemMessageQueued(SystemMessage_QuitReasonOpponentDisconnected))
+	{
+		return;
+	}
+	EventMgr.RemoveAllSystemMessagesOfType(SystemMessage_QuitReasonOpponentDisconnected);
+	`log("Coop cleanup: the game's \"OPPONENT LEFT\" message removed (" $ Why $ ")", , 'X2TC');
 }
 
 // Empty the network manager's per-connection data: the list of every context sent
@@ -4121,8 +4140,10 @@ function OnConnectionClosed(int ConnectionIdx)
 
 	`log("Coop" @ RoleName() $ ": connection closed (connection" @ ConnectionIdx $ ")", , 'X2TC');
 	// 1.0.18: after a finished mission the host closing the session is expected; no
-	// "disconnected" line then (Kc).
-	if (Role != eCoopRole_Host && !bMissionEnded)
+	// "disconnected" line then (Kc). 1.0.19: also once the replay has passed the
+	// end-of-battle frame (the host closed 2 s before the summary in the 1.0.18 run).
+	Follower = class'X2TC_CoopReplayMgr'.static.FindFollower();
+	if (Role != eCoopRole_Host && !bMissionEnded && !(Follower != none && Follower.MissionEndFrameSeen >= 0))
 	{
 		class'X2TC_CoopStatus'.static.Show("disconnected from the host", true);
 	}

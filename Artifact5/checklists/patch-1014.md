@@ -4,8 +4,8 @@ plans/patch-1014-plan.md. Join by IP. Report each item Pass / Fail / Not run, pl
 line for anything not Pass. I record the game build ID when I read the logs.
 
 ## Setup
-1. Syntax check → `problems: 0`. Build. Package with `--version 1.0.14`, copy to the laptop.
-2. Same mods on both, launch both clean. Version shows 1.0.14 on both.
+1. Built as part of 1.0.15: use the setup in checklists/patch-1015.md.
+2. Same mods on both, launch both clean. Version shows 1.0.15 on both.
 3. Same Skirmish setup as 1.0.13 (one Specialist each side, a Grenadier on P2).
 
 ## Steps
@@ -24,12 +24,12 @@ line for anything not Pass. I record the game build ID when I read the logs.
 6. Laptop: during a P2 move's reaction fire, click a tile. → Status text: "___"
    (expected `Command ignored, actions still pending`).
 7. Finish the mission. → Laptop shows the summary with MAIN MENU (y/n); screenshot it.
-8. **Comparison (optional):** new Skirmish; laptop EXPERIMENTAL FIXES → "Partner: skip old
-   animations when joining" **off**; play 2 turns, LEAVE, JOIN. → Old animations play
-   (y/n), seconds to controls ___.
+8. **Comparison (optional):** new Skirmish; in the mission, laptop Co-op → EXPERIMENTAL
+   FIXES → "Partner: skip old animations when joining" **off** (it stays off until the game
+   closes); play 2 turns, LEAVE, JOIN. → Old animations play (y/n), seconds to controls ___.
 
-**Save logs:** `local\m8-logs\m7-1014-pc-1.log`, `m7-1014-laptop-1.log`, screenshot
-`m7-1014-summary.png`.
+**Save logs:** `local\m8-logs\m7-1015-pc-1.log` and `m7-1015-laptop-1.log` (one log for both
+checklists), screenshot `m7-1015-summary.png`.
 
 ## What I'll check in the logs
 - `Coop follower: join catch-up: animations skipped for N frames` on each join.

@@ -100,6 +100,11 @@ event OnInit(UIScreen Screen)
 				// it is there; X2TC_CoopReplayMgr.KeepPathingVisible also checks).
 				`log("Coop guest: closing the stock replay screen in 0.2 s (the follower drives the replay)", , 'X2TC');
 				Screen.SetTimer(0.2, false, 'CloseScreen');
+				// 1.0.17: until then, the ruleset's replay state presses its play button if
+				// it is on top (X2TacticalGameRuleset.uc L4993-5001); as "playing", that
+				// press pauses it instead of playing to the end, which opened the challenge
+				// result on the 1.0.16 rejoin (UIReplay.uc L235-260, L374-382).
+				UIReplay(Screen).m_bPaused = false;
 			}
 		}
 		else

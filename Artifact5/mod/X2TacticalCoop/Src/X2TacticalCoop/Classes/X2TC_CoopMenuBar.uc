@@ -18,6 +18,9 @@
 //      retail menu); elsewhere X2TC_CoopListener keeps its top-right buttons.
 //    - 1.0.3: also opens the "what's new" window above the button
 //      (X2TC_CoopUpdateNotice), when it should show.
+//    - 1.0.15: CO-OP opens the co-op room (X2TC_CoopRoom) instead of the join screen, and
+//      the main menu opens the room by itself after the partner's co-op mission ended
+//      (X2TC_CoopRoomState). JOIN BY IP keeps the address for the room's REJOIN LAST HOST.
 //
 //  Relies on (paths in Development\SrcOrig):
 //    XComGame\Classes\UIShell.uc                   (MainMenuContainer L35, MainMenu L36,
@@ -56,6 +59,11 @@ static function bool AddToMainMenu(UIScreen Shell)
 	// 1.0.3: the "what's new" window above the CO-OP button, if this version's notes
 	// haven't been closed yet.
 	class'X2TC_CoopUpdateNotice'.static.MaybeShow(UIFinalShell(Shell));
+	// 1.0.15: back from a co-op mission: the room, once the menu has settled.
+	if (class'X2TC_CoopRoomState'.default.bLandInRoom)
+	{
+		Helper.SetTimer(1.0, false, nameof(OpenRoomAfterLanding));
+	}
 	return true;
 }
 
@@ -161,9 +169,9 @@ function OnBarClicked(UIButton Button)
 		return;
 	}
 	PlayClick();
-	// 1.0.1: a small screen with JOIN (STEAM), JOIN BY IP and CANCEL, so Esc cancels
-	// (the old two-button dialog's Esc chose JOIN BY IP).
-	class'X2TC_CoopJoinScreen'.static.Open(self);
+	// 1.0.15: the co-op room (JOIN BY IP, JOIN (STEAM), REJOIN LAST HOST, LEAVE). It
+	// replaces the 1.0.1 join screen (X2TC_CoopJoinScreen, unused from this version).
+	class'X2TC_CoopRoom'.static.Open(self, "CO-OP clicked");
 }
 
 // JOIN (STEAM) on the join screen: arm the session, then the player accepts the invite.
@@ -200,11 +208,43 @@ function OnAddressAccepted(string Text)
 	local string Address;
 
 	Address = Repl(Text, " ", "");
+	class'X2TC_CoopRoomState'.static.SetLastAddress(Address); // 1.0.15: the room's REJOIN
 	`log("Coop: address entered (form:" @ class'X2TC_CoopSession'.static.AddressForm(Address) $ ")", , 'X2TC');
 	if (class'X2TC_CoopSession'.static.GetSession().StartGuest(Address))
 	{
 		class'X2TC_CoopListener'.static.SetJoinLabel(true);
 	}
+}
+
+// 1.0.15: the room's REJOIN LAST HOST: the same join as an accepted address box.
+function RejoinLastHost()
+{
+	if (!class'X2TC_CoopRoomState'.static.HasLastAddress() || class'X2TC_CoopSession'.static.IsSessionActive())
+	{
+		`log("Coop room: REJOIN not started (address kept=" $ class'X2TC_CoopRoomState'.static.HasLastAddress() $ ", session active=" $ class'X2TC_CoopSession'.static.IsSessionActive() $ ")", , 'X2TC');
+		return;
+	}
+	if (class'X2TC_CoopSession'.static.GetSession().StartGuest(class'X2TC_CoopRoomState'.static.GetLastAddress()))
+	{
+		class'X2TC_CoopListener'.static.SetJoinLabel(true);
+	}
+}
+
+// 1.0.15: the room after a co-op mission ended (timer set in AddToMainMenu).
+function OpenRoomAfterLanding()
+{
+	local string Why;
+
+	if (!class'X2TC_CoopRoomState'.static.TakeLanding(Why))
+	{
+		return;
+	}
+	if (class'X2TC_CoopSession'.static.IsSessionActive())
+	{
+		`log("Coop room: landing skipped (a co-op session is running)", , 'X2TC');
+		return;
+	}
+	class'X2TC_CoopRoom'.static.Open(self, "landing: " $ Why);
 }
 
 function OnAddressCancelled(string Text)

@@ -29,6 +29,13 @@
 //  the end-of-battle observer) is switched off, and every tutorial function it replaces
 //  logs once when called, so anything tutorial-specific that fires shows in Launch.log.
 //
+//  1.0.14/1.0.16: the history the partner joins with (a rejoin can bring a whole mission)
+//  is stepped without animations (the game's skip-visualization list), then one "replay
+//  sync" places units, fog and the map as the newest frame has them. Frames sent after
+//  JOIN play as before. In the 1.0.13 run a rejoin played the whole mission's animations
+//  and one of them (frame 1390) never finished. Switch: "Partner: skip old animations
+//  when joining".
+//
 //  Selection (NEXT SOLDIER, Tab, the automatic skip) only lands on the
 //  guest's own soldiers (X2TC_CoopOwnership, P2) and moves off P1's; the start and end
 //  of XCOM's input phase are passed to the session (its "ready" lasts one turn).
@@ -36,6 +43,8 @@
 //  Relies on (paths in Development\SrcOrig):
 //    XComGame\Classes\XComReplayMgr.uc     (StartReplay L44-68, StepReplayForward,
 //                                           CurrentHistoryFrame, StepForwardStopFrame, bInReplay)
+//    XComGame\Classes\XComGameStateVisualizationMgr.uc (SkipVisualization L497-500;
+//                                           BuildVisualizationFrame bReplaySkip L216-261)
 //    XComGame\Classes\XComTutorialMgr.uc   (bInTutorial default L756; StartReplay L85-114;
 //                                           IsNextAbility/IsTarget L129-143; markers L291-456;
 //                                           HandleSubmittedGameStateContext L161, L657)
@@ -80,6 +89,8 @@ var bool bTutorialControlsSet;   // this follower turned bIsTutorialAllowingCont
 var string LastTutorialControlsWhy; // the reason last logged for that flag
 var string LastHackAvailability;    // the last logged hack-ability line
 var int ObjectChecks;               // map-object checks so far (X2TC_CoopObjectLink)
+var int JoinSkipFromFrame;          // 1.0.14: the frame the replay started at
+var int JoinSkipUntilFrame;         // 1.0.14: last frame received at JOIN (-1 = no skip)
 
 const MISSION_END_WAIT_SECONDS = 8.0; // longest wait for the visualizer after the end frame
 
@@ -102,6 +113,7 @@ simulated event StartReplay(int SessionStartStateIndex)
 
 	TurnScanFrame = SessionStartStateIndex - 1;
 	`log("Coop follower: starting replay at frame" @ SessionStartStateIndex @ "of" @ `XCOMHISTORY.GetNumGameStates(), , 'X2TC');
+	StartJoinSkip(SessionStartStateIndex);
 
 	// The stock start (XComReplayMgr's, skipping the tutorial's frame search, UI toggle and
 	// end-of-battle observer): builds the start frame's visualization and steps once.
@@ -192,6 +204,90 @@ function ScanTurnBegins()
 	}
 }
 
+// 1.0.16 (1.0.14 redone): the frames received at JOIN get no animations: each is put in the
+// game's own skip list (XComGameStateVisualizationMgr.SkipVisualization L497-500; a listed
+// frame gets an empty block, L266-274), and once the replay reaches the last of them one
+// replay sync places every unit and the map as that frame has them (as the stock start does
+// for its first frame, XComReplayMgr.uc L58-59). 1.0.14 built a replay sync for every frame
+// (bVisualizationSkip), each a full state copy and a sync of every object on the map
+// (XComGameStateContext_TacticalGameRule.uc L650-690); 266 of them froze the partner.
+function StartJoinSkip(int StartFrame)
+{
+	local XComGameStateVisualizationMgr VisualizationMgr;
+	local int Frame;
+
+	JoinSkipFromFrame = StartFrame;
+	JoinSkipUntilFrame = -1;
+	if (!class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_JOIN_SKIP))
+	{
+		`log("Coop follower: join catch-up: animations kept (switch off)", , 'X2TC');
+		return;
+	}
+	VisualizationMgr = `XCOMVISUALIZATIONMGR;
+	if (VisualizationMgr == none || `XCOMHISTORY.GetNumGameStates() - 1 <= StartFrame)
+	{
+		return;
+	}
+	JoinSkipUntilFrame = `XCOMHISTORY.GetNumGameStates() - 1;
+	for (Frame = StartFrame + 1; Frame <= JoinSkipUntilFrame; Frame++)
+	{
+		VisualizationMgr.SkipVisualization(Frame);
+	}
+	`log("Coop follower: join catch-up: skipping animations for frames" @ (StartFrame + 1) $ "-" $ JoinSkipUntilFrame, , 'X2TC');
+}
+
+// Once the replay has passed the last frame received at JOIN: one replay sync of the frame
+// it stands on. Frames still in the skip list are already stepped by then.
+function EndJoinSkipIfDone()
+{
+	local XComGameStateVisualizationMgr VisualizationMgr;
+	local array<X2Action> NewActions;
+
+	if (JoinSkipUntilFrame < 0 || CurrentHistoryFrame < JoinSkipUntilFrame)
+	{
+		return;
+	}
+	VisualizationMgr = `XCOMVISUALIZATIONMGR;
+	if (VisualizationMgr != none)
+	{
+		VisualizationMgr.BuildVisualizationFrame(CurrentHistoryFrame, NewActions, true);
+		VisualizationMgr.CheckStartBuildTree();
+	}
+	`log("Coop follower: join catch-up: animations skipped for" @ (JoinSkipUntilFrame - JoinSkipFromFrame) @ "frames (frames" @ (JoinSkipFromFrame + 1) $ "-" $ JoinSkipUntilFrame $ "); one sync at frame" @ CurrentHistoryFrame, , 'X2TC');
+	JoinSkipUntilFrame = -1;
+}
+
+// 1.0.17: the challenge result screen (UIChallengePostScreen, opened by the stock replay
+// screen's "play to the end", UIReplay.uc L374-382) showed on a 1.0.16 rejoin. In a co-op
+// mission that isn't a challenge it is closed at once, and what it hid comes back
+// (XComPresentationLayer.UIChallengeModeSummaryScreen L933-961 hides the HUD and icons).
+function CloseChallengeResult()
+{
+	local XComPresentationLayer Pres;
+	local UIScreen ResultScreen;
+
+	Pres = `PRES;
+	if (Pres == none || Pres.ScreenStack == none || `ONLINEEVENTMGR.bIsChallengeModeGame)
+	{
+		return;
+	}
+	ResultScreen = Pres.ScreenStack.GetScreen(class'UIChallengePostScreen');
+	if (ResultScreen == none)
+	{
+		return;
+	}
+	ResultScreen.CloseScreen();
+	if (Pres.GetTacticalHUD() != none)
+	{
+		Pres.GetTacticalHUD().Show();
+	}
+	if (Pres.GetActionIconMgr() != none)
+	{
+		Pres.GetActionIconMgr().ShowIcons(true);
+	}
+	`log("Coop guest: challenge result screen closed (not a challenge)", , 'X2TC');
+}
+
 // Once the end of the battle has been shown (caught up and the visualizer idle,
 // or MISSION_END_WAIT_SECONDS after it was passed), the guest's input goes off for good
 // and the session shows "mission over".
@@ -268,8 +364,11 @@ state WaitForPlayerInput
 			RefreshTargets("caught up");
 		}
 
+		// 1.0.14: also when the stock start already stepped to the end.
+		EndJoinSkipIfDone();
 		UpdateGuestInput();
 		CheckMissionEnd();
+		CloseChallengeResult();
 	}
 
 Begin:
@@ -1059,7 +1158,7 @@ function int SelectGuestUnit(XComTacticalController TacticalController, int Dire
 	local XComGameState_Unit UnitState;
 	local XGUnit UnitVisualizer;
 	local X2TC_CoopSession Session;
-	local int i, Start, Index, Skipped;
+	local int i, Start, Index, Skipped, ActiveID, ActiveSlot;
 	local bool bSkipSpent, bSimul;
 
 	// A soldier bound by a Viper could be selected but not used, so skip soldiers that
@@ -1068,6 +1167,8 @@ function int SelectGuestUnit(XComTacticalController TacticalController, int Dire
 	bSkipSpent = class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_BOUND_SKIP);
 	bSimul = class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_SIMULTANEOUS);
 	Session = bSimul ? class'X2TC_CoopSession'.static.FindGuestSession() : none;
+	ActiveID = TacticalController.GetActiveUnitStateRef().ObjectID;
+	ActiveSlot = -1;
 
 	// Only the soldiers the guest may control.
 	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', UnitState)
@@ -1076,6 +1177,12 @@ function int SelectGuestUnit(XComTacticalController TacticalController, int Dire
 			&& !UnitState.bRemovedFromPlay && !UnitState.GetMyTemplate().bIsCosmetic
 			&& GuestMayControl(UnitState))
 		{
+			// 1.0.17: where the selected soldier sits in the full order, even when it is
+			// left out below (it is moving), so Tab goes on from there, not from the top.
+			if (UnitState.ObjectID == ActiveID)
+			{
+				ActiveSlot = Units.Length;
+			}
 			if (bSkipSpent && !class'X2TC_CoopOwnership'.static.UnitCanAct(UnitState))
 			{
 				Skipped++;
@@ -1112,13 +1219,18 @@ function int SelectGuestUnit(XComTacticalController TacticalController, int Dire
 		return 0;
 	}
 
+	// The selected soldier is Units[ActiveSlot] when it is in the list; when it was left
+	// out, ActiveSlot is the next soldier after it (1.0.16 started from the top then).
 	Start = 0;
-	for (i = 0; i < Units.Length; i++)
+	if (ActiveSlot >= 0)
 	{
-		if (Units[i].ObjectID == TacticalController.GetActiveUnitStateRef().ObjectID)
+		if (ActiveSlot < Units.Length && Units[ActiveSlot].ObjectID == ActiveID)
 		{
-			Start = i + Direction;
-			break;
+			Start = ActiveSlot + Direction;
+		}
+		else
+		{
+			Start = Direction > 0 ? ActiveSlot : ActiveSlot - 1;
 		}
 	}
 
@@ -1463,4 +1575,5 @@ defaultproperties
 	// Off until the XCOM input phase (on from the start, it played the tutorial intro).
 	bInTutorial=false
 	MissionEndFrameSeen=-1
+	JoinSkipUntilFrame=-1
 }

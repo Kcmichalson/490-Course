@@ -12159,3 +12159,373 @@ status reworded "Command ignored, actions still pending". Open points for Kc in 
       bVisualizationSkip); X2TC_CoopReplayMgr.uc L99-125, L232-273;
       X2TC_CoopSkipAhead.uc; X2TC_CoopInput.uc L332-343; X2TC_CoopFixes.uc L45-61.
       Whether the sync replay is correct is a guess until tested.
+
+### 2026-12-10 — Session 18 (continued, Claude): 1.0.15 co-op room plan, IP route (no code)
+Game build 8270065. No test.
+
+**Changed:** plans/patch-1015-plan.md (draft, **not approved**), checklists/patch-1015.md.
+The room (goal 14a, R2 and R3 part 2) built to be tested by IP: CO-OP opens the room
+(spinner, waiting text, the last mission's own summary panel, REJOIN LAST HOST, JOIN BY
+IP, JOIN (STEAM), LEAVE); every partner exit goes through LeaveAsGuest, which sets a
+never-saved flag so the main menu opens the room. Steam auto-join waits for the R1 probe.
+1.0.15 includes 1.0.14. Three open points for Kc in the plan.
+
+- **Session 18 prompt log (continued):**
+  - **Prompt:** "Alright, is this good to start testing with? Ideally I want to make
+    solid progress towards the lobby system and all the other pre lwotc features"
+    - **Provided:** in chat: 1.0.14 isn't coded yet (needs approval); why it comes before
+      the room; what's left before LWOTC and what blocks each. No files changed.
+    - **Misreads / rule breaks:** none.
+  - **Prompt:** "Can't test steam tonight, can you make it testable with IP?"
+    - **Provided:** the 1.0.15 plan and checklist above.
+    - **Misreads / rule breaks:** read "it" as the co-op room. Saved as a marked draft
+      before approval, as with 1.0.14.
+    - **How It Was Verified:** X2TC_CoopJoinScreen.uc, X2TC_CoopMenuBar.uc L137-221,
+      X2TC_CoopSummaryListener.uc, X2TC_LastMission.uc L1-60, X2TC_CoopSession.uc
+      L736-760, L3162-3198, L5621-5632, X2TC_CoopListener.uc L410-422 read; SDK
+      UIMissionSummary.uc L53-61, L566-617, L790-813, UIPanel.uc L484 (SetRotationDegrees),
+      UIProgressDialogue.uc L1-60. Whether the summary panel loads on the main menu is a
+      guess.
+
+### 2026-12-10 — Session 18 (continued, Claude): 1.0.14 and 1.0.15 written (not built or tested)
+Game build 8270065. No test.
+
+**Planned:** plans/patch-1014-plan.md and plans/patch-1015-plan.md, approved by Kc ("Sounds
+good to me", the open points as proposed). One build, 1.0.15, contains both.
+
+**Changed:**
+- X2TC_CoopReplayMgr.uc (1.0.14): StartJoinSkip / EndJoinSkipIfDone. At StartReplay the
+  replay's own bVisualizationSkip is set until the last frame received at JOIN, so those
+  frames are shown as replay syncs; `join catch-up: skipping animations up to frame N` and
+  `animations skipped for N frames (frames A-B)`. Checked every tick, so it also ends if
+  the stock start already stepped to the end, or if the switch is turned off.
+- X2TC_CoopFixes.uc, X2TC_CoopFixesScreen.uc: FIX_JOIN_SKIP (31), "Partner: skip old
+  animations when joining", on by default; FIX_COUNT 32.
+- X2TC_CoopInput.uc: the controls-off status reads "Command ignored, actions still pending".
+- X2TC_CoopRoom.uc (new, 1.0.15): the room screen (spinner on a pivot panel turned 12° every
+  0.05 s, "Waiting for the host" with dots, REJOIN LAST HOST when an address is kept, JOIN
+  BY IP, JOIN (STEAM), LEAVE; Esc/B/right-click = LEAVE).
+- X2TC_CoopLastMissionScreen.uc (new): the game's summary Flash panel filled with
+  SetMissionInfo from X2TC_LastMission's values.
+- X2TC_CoopRoomState.uc (new): launch-only landing flag and last address (config, never saved).
+- X2TC_CoopMenuBar.uc: CO-OP opens the room; the address box keeps the address;
+  RejoinLastHost; OpenRoomAfterLanding (1 s after the main menu opens).
+- X2TC_CoopSession.uc: LeaveAsGuest sets the landing flag ("mission over" or "left the
+  mission").
+- X2DownloadableContentInfo_X2TacticalCoop.uc: version 1.0.15.
+- mod/README.md rows; checklists/patch-1014.md and patch-1015.md (Kc builds in VS Code; the
+  full package command in the setup; one log for both checklists).
+- Not changed: X2TC_CoopJoinScreen.uc stays, unused, for one version.
+
+**Problems:** a `sed -i` version bump left the DownloadableContentInfo file with LF line
+endings; converted back to CRLF with Python with the three new classes. A Python string
+turned `` in the checklist's zip path into a carriage return; fixed.
+
+**Checks:** `python -I tools/check_unrealscript.py`: 38 files, 0 problems. CRLF and no
+trailing spaces in every class. SDK: XComReplayMgr.uc L21, L44-68, L181;
+XComGameStateVisualizationMgr.uc L216-261; UIMissionSummary.uc L571-617, L812-813;
+UIPanel.uc L343, L361, L428-429, L484; UIImage.uc L18, L54; UIText.uc L95; UIButton.uc
+L48, L53; UIScreen.uc L127; UIX2PanelHeader.uc L17, L24; UIBGBox.uc L18. Not built or
+tested. Guesses to test: the sync replay is correct; the summary panel loads on the main
+menu; the spinner image loads there.
+
+- **Session 18 prompt log (continued):**
+  - **Prompt:** "Sounds good to me. Also when you make the steps, I will always build it
+    myself in VSC, but can you give me the cmd to package it? I note that I never check the
+    sha but you can keep it for now for the future."
+    - **Decision (Kc):** both plans approved as proposed; checklists give the VS Code build
+      and the full package command; the .sha256.txt stays but is optional.
+    - **Provided:** the code above, the checklist setup, both plans marked approved.
+    - **Misreads / rule breaks:** none. I used `sed -i` for the version line; Python or the
+      Edit tool would have kept the line endings.
+    - **How It Was Verified:** syntax check, line-ending and trailing-space checks, the SDK
+      signatures above. Not built or tested.
+
+### 2026-12-10 — Session 18 (continued, Claude): 1.0.15 run read: the join freezes the laptop; 1.0.16 plan drafted (no code)
+Game build 8270065 (not re-read this time; no Steam update reported). Logs:
+local/m8-logs/m7-1015-laptop-1.log, m7-1015-laptop-2.log (laptop), m7-1015-pc-2.log (PC,
+both joins). Join by IP, Kc's saved Skirmish (Plot_SLM_Train_Overpass, 267 frames).
+
+**Shown by the test (Kc and logs):**
+- Room: opens from CO-OP, Esc closes it, CO-OP opens it again, buttons shown (Kc; log
+  `Coop room: opened (CO-OP clicked; last mission=False, rejoin address=False)`, `closed
+  (Esc, B or right-click)`). The spinner is a hand-like icon turning around its centre (Kc).
+- **Join: fail, twice.** Both laptop logs: `join catch-up: skipping animations up to frame
+  266`, then 8.3-8.7 s inside the stock replay start (instant before 1.0.14), then no
+  more lines at all (not even the 0.2 s poll timer). The laptop froze (Kc: whole machine
+  the first time). PC: `guest is following` at 920.5 s, then `Connection timed out after
+  60 seconds` at 980.5 s; then a normal quit at 1022 s.
+- Cause (strong guess from the SDK): bVisualizationSkip made each of the 266 frames a
+  replay sync, each with a full game-state copy and a sync action for every visualized
+  object plus a map sync (XComGameStateVisualizationMgr.uc L237, L255-261;
+  XComGameStateContext_TacticalGameRule.uc L650-690). 1.0.14's join skip did this.
+- **PC hang (Kc): not shown in the PC log.** It has no stall lines, only the laptop's
+  timeout and a clean exit. Cause unknown.
+
+**Changed:** plans/patch-1016-plan.md (draft, not approved): the join skip redone with the
+game's skip-visualization list and one sync at the end; the room as a darkened pop-up a
+third of the screen wide, with a bigger XCOM shield (image guessed:
+UILibrary_Common.Xcom_default), the status text inside it in the title font; the room
+stays open while joining.
+
+- **Session 18 prompt log (continued):**
+  - **Prompt:** "are both checklists combinable for me, here?"
+    - **Provided:** one combined run (A-H) in chat. No files changed.
+    - **Misreads / rule breaks:** none.
+  - **Prompt:** "[pause menu screenshot] Already made a hard save last version [...] the
+    lobby has a hand that spins [...] I want the shield that shows up in this pause menu
+    to replace it and make it a bit bigger. Also please make it a full UI that darkens the
+    area behind it that takes say the central third of the screen [...] Buttons are there.
+    Escape goes to menu. Clicking again works. Could maybe move the status text [...] XCOM
+    font and show inside that blank panel, under where the victory screen would be.
+    Laptop seems to be taking a while to load in [...] the laptop hung really bad [...] It
+    should probably stay in the lobby window when it is joining via steam or ip. [...] it
+    still hangs on the laptop. This then caused my PC to hang a lot [...] logs attached
+    for both. what's up?"
+    - **Provided:** the reading above and the 1.0.16 plan.
+    - **Misreads / rule breaks:** my 1.0.14 change caused the freeze; the plan approved
+      it with the risk stated as a guess, and I didn't foresee a sync per frame being this
+      heavy. There is no m7-1015-pc-1.log (the PC stayed open; pc-2 covers both joins).
+    - **How It Was Verified:** both laptop logs and the PC log read (times cited); a scan
+      of the PC log for gaps (only idle stretches); SDK lines above, plus
+      XComGameStateVisualizationMgr.uc L135, L495-509, UISaveLoadGameListItem.uc L304,
+      UIPauseMenu.uc L838-839; X2TC_CoopStatus.uc. The shield search of the game's
+      gfxPauseMenu package found no names (compressed). Not built or tested.
+
+### 2026-12-10 — Session 18 (continued, Claude): 1.0.16 written (join skip redone, room as a pop-up)
+**Planned:** plans/patch-1016-plan.md, approved ("Approve, write it"; the open points as proposed).
+
+**Changed:**
+- X2TC_CoopReplayMgr: StartJoinSkip no longer sets bVisualizationSkip. It puts the frames
+  received at JOIN (start+1 to last) in the game's skip-visualization list;
+  EndJoinSkipIfDone builds one replay sync of the frame the replay stands on once it
+  passes the last of them. Logs `skipping animations for frames A-B` and `animations
+  skipped for N frames (...); one sync at frame F`.
+- New X2TC_CoopRoomBackdrop (a screen under the room): darkened full screen
+  (X2BackgroundSimple, alpha 0.75) and a 640-wide panel (a third of 1920), top 30, 1020 tall.
+- X2TC_CoopRoom rewritten for the new layout (it was written this session, 1.0.15): the
+  backdrop, then the last mission panel, then the room on top; header; the shield image
+  `UILibrary_Common.Xcom_default` (guessed), 150 px, turning once every 3 s; the status
+  text in the title font under the mission panel; buttons two per row at the bottom of the
+  panel. Join buttons no longer close the room; while a join connects they are disabled
+  and LEAVE reads CANCEL (CancelGuestConnect); Esc cancels a connecting join and leaves.
+- X2TC_CoopStatus: while the room is open, its lines go into the room instead of the top
+  right.
+- Version 1.0.16; mod/README.md rows; checklists/patch-1016.md.
+
+**Problems:** the syntax check flagged a local `PC` in X2TC_CoopRoom.FindOpen (a field of
+UIScreen); renamed LocalPC.
+
+**Checks:** tools/check_unrealscript.py over the 5 changed classes: 0 problems. All .uc
+files CRLF. SDK calls checked: UIText.InitText L25 (title font), UIPanel.SetWidth L511,
+SetAlpha L471 (0-1 accepted), UIButton.SetText L72 / SetDisabled L132,
+UIScreenStack.GetScreen L608, UIUtilities_Controls MC_X2BackgroundSimple L15. Not built or
+tested in game (Kc builds).
+
+- **Session 18 prompt log (continued):**
+  - **Prompt:** "Approve, write it"
+    - **Provided:** the 1.0.16 code above, checklist, README, this entry.
+    - **Misreads / rule breaks:** none known. X2TC_CoopRoom was rewritten as a whole file;
+      it is new and untested (1.0.15, this session), so this is not a working class being
+      rewritten.
+    - **How It Was Verified:** syntax check 0 problems; CRLF scan; SDK line checks above.
+      Whether the join no longer freezes, and how the room looks, only Kc's run can show.
+  - **Prompt:** "assuming this works, give me the full combined checklist now"
+    - **Provided:** checklists/patch-1016.md rewritten as one run covering 1.0.14, 1.0.15
+      and 1.0.16 (setup with the package command; A room, B first join, C play, D leave and
+      rejoin with CANCEL, E host lost, F mission end, G optional comparison; report and
+      log names m7-1016-*). The 1.0.14 and 1.0.15 checklists are kept as they were.
+    - **Misreads / rule breaks:** none known.
+    - **How It Was Verified:** items checked against patch-1014.md, patch-1015.md and the
+      1.0.16 code's log lines (X2TC_CoopRoom, X2TC_CoopReplayMgr, CancelGuestConnect).
+
+### 2026-12-10 — Session 18 (continued, Claude): 1.0.16 run read; 1.0.17 plan drafted (no code)
+Game build 8270065. Logs: local/m8-logs/m8-1015-pc-3.log and m8-1015-laptop-3.log (both
+1.0.16, despite the names); screenshots m8-coop-room-empty.png,
+m8-laptop-coop-mission-complete-room.png, m8-laptop-challenge-scoring-popup.png,
+m8-vanilla-new-game-menu-reference.png. Join by IP, Kc's hard save.
+
+**Shown by the test (Kc and logs):**
+- **Join fix: pass.** Three joins (226, 1340, 1374 s): `skipping animations for frames
+  1-266`, then `one sync at frame 266` 0.3-0.5 s later, input on; no freeze. Kc: controls
+  instant, units and fog match.
+- Room: opens, stays open while joining, CANCEL works (`connecting cancelled (CANCEL in the
+  co-op room)` at 1322 s), REJOIN works, landing after mission end (`opened (landing:
+  mission over; last mission=True ...)`, `panel shown (Operation Ice Tower)`), landing after
+  host lost (Kc; `the next main menu opens the room (left the mission)` at 1444.9 s).
+  Look: the shield image is a grey square tile; the mission panel overlaps the status text
+  and buttons; Kc wants no full darkening and the game's pop-up style, and bigger text.
+- Mission end: the laptop's summary matched the host's (Kc).
+- Grenade landed as aimed (Kc). Hack screen on the laptop for its own hack: good (Kc). The
+  host's hack: no screen on the laptop, only the result (as before).
+- **Tab bug:** after a P2 move, Tab goes to the first P2 soldier (laptop 307.9-316.7 s).
+  Cause from the code: with simultaneous moves on, the moving soldier is left out of the Tab
+  list, so the search starts from the top.
+- **Challenge scoring pop-up** on the 1340 s rejoin (screenshot, 2:17 AM); no log line.
+  Cause: a guess (the stock replay screen's "play to end" opens it, UIReplay.uc L374-382).
+- "Command ignored" was shown 4 times (493-503 s, while the laptop's hack screen was open);
+  Kc didn't see it (guess: hidden behind the hack screen).
+- Leaving through the pause menu (1348-1351 s) opened the main menu without the room.
+- No script warnings or Accessed None in either log.
+
+**Changed:** plans/patch-1017-plan.md (draft, not approved).
+
+- **Session 18 prompt log (continued):**
+  - **Prompt:** "[reference and shield screenshots] This is the one I want and this is what
+    you put in. Also I don't want it all dark like that, I want it to look as similar as
+    possible to the new game interface [...] make it a bit bigger font. [...] 'challenge
+    scoring total score mission end' pop up [...] Controls are instant [...] tab [...]
+    latches back onto the soldier originally moved [...] Cant roll mousewheel on laptop.
+    [...] Hacked on PC. Same as usual, no hack bar [...] unable to see the command ignored
+    pop up [...] mission complete UI shows on the lobby screen but it is a bit malformatted
+    [...] only have the spinning thing for first launch when there's no mission complete UI.
+    The buttons overlap [...] Logs and images are attached."
+    - **Provided:** the reading above and the 1.0.17 plan.
+    - **Misreads / rule breaks:** my 1.0.16 shield guess (Xcom_default) was wrong, and the
+      room layout didn't allow for the mission panel's size.
+    - **How It Was Verified:** both logs read (times cited); the four screenshots viewed;
+      X2TC_CoopReplayMgr.SelectGuestUnit L1123-1207 read for the Tab cause; UIReplay.uc
+      L235-250, L360-410, L435-456 and XComPresentationLayer.uc L933-961 for the pop-up
+      guess. Not built or tested.
+
+### 2026-12-10 — Session 18 (continued, Claude): 1.0.17 written
+**Planned:** plans/patch-1017-plan.md, approved ("Approve, write it").
+
+**Changed:**
+- X2TC_CoopRoomBackdrop: no full-screen darkening. One see-through box with the game's
+  decorative border (MC_X2Background, alpha 0.9), 840 wide; compact (y 280, 520 tall)
+  without a last mission, tall (y 20, 1040 tall) with one. Unanchored 1920x1080 movie
+  positions, the same space as the mission panel's Flash.
+- X2TC_CoopRoom: the layout moved to the same space. The shield only without a mission
+  panel; status text (title font, size 30) and one centred row of buttons under the
+  mission panel. Test aid: clicking the shield cycles 3 candidate images
+  (challenge_Xcom, Challenge_XComPoster01, Xcom_default) and logs each.
+- X2TC_CoopReplayMgr.SelectGuestUnit: Tab carries on from the selected soldier's place in
+  the full P2 order even when that soldier is left out (moving), instead of from the top.
+- Challenge pop-up. Cause found in the SDK, no longer only a guess: the ruleset's
+  PerformingReplay BeginState presses Play on the stock replay screen if it is on top
+  (X2TacticalGameRuleset.uc L4993-5001). Playing to the stop frame then opens the
+  challenge result (UIReplay.uc L235-250, L374-382). In the 1.0.16 log, PerformingReplay
+  began at 1340.92 s and the replay screen was closed at 1341.00 s. This matches, but which
+  press opened it is still not shown. Fixes:
+  - X2TC_CoopListener sets the replay screen's m_bPaused to false when it opens on the
+    guest, so that press pauses instead.
+  - X2TC_CoopReplayMgr.CloseChallengeResult closes a UIChallengePostScreen in a co-op
+    mission that isn't a challenge, shows the HUD and icons again, and logs it.
+- X2TC_CoopSession.OnMapCleanup: a guest with the follower installed whose map closes
+  (the pause menu's exit) sets the room landing.
+- Version 1.0.17; mod/README.md; checklists/patch-1017.md.
+
+**Checks:** tools/check_unrealscript.py over the 6 changed classes: 0 problems. All .uc files
+are CRLF. SDK calls checked: UIPanel.ProcessMouseEvents L203, UIImage.LoadImage L31,
+UIUtilities_Text.AddFontInfo L286, UIText.SetSize L122, UIUtilities_Input.FXS_L_MOUSE_UP
+L74, UIReplay.m_bPaused L30, XComPresentationLayer.GetTacticalHUD L477 /
+GetActionIconMgr L492. Not built or tested in game.
+
+- **Session 18 prompt log (continued):**
+  - **Prompt:** "Approve, write it"
+    - **Provided:** the 1.0.17 code above, its checklist, README, this entry.
+    - **Misreads / rule breaks:** X2TC_CoopRoomBackdrop was rewritten whole (written this
+      session, untested look). The room's InitScreen layout block was replaced; the rest of
+      the class was edited in place.
+    - **How It Was Verified:** syntax check 0 problems; CRLF scan; SDK line checks above.
+      The look, the Tab order and the pop-up fix need Kc's run.
+
+### 2026-12-10 — Session 18 (continued, Claude): 1.0.17 run read; 1.0.18 plan drafted (no code)
+Game build 8270065 (not re-read; no update reported). Logs: local/m8-logs/m8-1017-pc-1.log,
+m8-1017-laptop-1.log; screenshots m8-1017-coop-room.JPG, m8-1017-coop-room-post-mission.JPG.
+
+**Shown by the test (Kc and logs):**
+- Room: look and buttons good (Kc). The shield cycled through all 3 candidates
+  (`shield image N of 3` lines, 44-61 s). Kc wants the new game screen's cyan shield
+  turning on its vertical axis, not a square image spinning flat.
+- Join: no challenge pop-up (Kc; no `challenge result screen closed` line either).
+- Tab order: pass (`selected unit` 30 → 59 → 86 while one moved). **Camera:** after a move
+  then Tab, the camera follows the moved soldier a few frames later (Kc); the laptop's
+  `smart camera=False`, so own moves are followed.
+- Pause-menu exit: `the next main menu opens the room (left the mission another way)` at
+  527.7 s, room at 529.9 s: pass. REJOIN after it: pass.
+- Mission end: summary, then the room with the mission panel: pass (Kc, screenshot). After
+  the summary opened, `disconnected from the host` (1144.8 s) and five `click ignored: it
+  isn't XCOM's turn` (1146-1155 s) were shown; Kc doesn't want a lost-host message after a
+  finished mission.
+- The Gatekeeper's kill showed on the laptop seconds before the PC (Kc). Cause: a guess
+  (see the plan).
+- No script warnings or Accessed None in either log.
+
+**Changed:** plans/patch-1018-plan.md (draft, not approved).
+
+- **Session 18 prompt log (continued):**
+  - **Prompt:** "[cyan shield image] Okay the issue is that you keep taking a
+    square/rectangular image and spinning it around its corners. I want this animation of
+    a shield rotating around its vertical axis that looks like 3d [...] Buttons work, looks
+    good. joined. No pop-up. Moving then tabbing [...] starts following the originally
+    moved soldier [...] tab needs to cancel any camera tug that's in queue [...] Left in
+    the middle of the enemy turn. Booted to the room [...] the camera following the other
+    moved unit is bad [...] the gatekeeper [...] the laptop showed it a few seconds before
+    it happened on the PC. [...] it shouldn't say 'connection to the host has been lost'
+    when you win/lose [...] Logs and images attached."
+    - **Provided:** the reading above and the 1.0.18 plan.
+    - **Misreads / rule breaks:** I spun the image around its centre, flat, three
+      patches in a row, when Kc meant a vertical-axis turn.
+    - **How It Was Verified:** both logs read (times cited); the two screenshots viewed;
+      X2TC_CoopVisualWatcher camera code (WatchCamera, DropSkippedStockCamera,
+      ShouldSkipSmartCamera) read; SDK searches for the shield (UIShellDifficulty.uc has
+      no image or symbol name for it; gfxDifficultyMenu_SF.upk is compressed); UIMask.uc
+      and UIPanel.uc L381 (`_xscale`) checked. Not built or tested.
+  - **Prompt:** "What is the game's flash file exactly"; "Scaleform, how do you know, where
+    is it mentioned?"; "Can you give me the path to the movieplayer one?"; "Would it be
+    possible to just copy the line of code from the new game menu and use it there too?
+    it's the same shield ain't it?"; "[screenshots of an AnimateIn search] I think I might
+    have found it?"
+    - **Provided:** the menus are Scaleform movies in cooked packages
+      (UIShellDifficulty.uc L1521-1522, gfxDifficultyMenu_SF.upk). I first said
+      "Scaleform" from general knowledge, then confirmed it in the SDK (UIMovie.uc L13,
+      GFxUI\Classes\GFxMoviePlayer.uc L4-6, L23). No script line draws the shield.
+      AnimateIn is the generic opening effect (UIPanel.uc L768-774, UIScreen.uc L257-276,
+      XComPresentationLayerBase.StartDistortUI L2919).
+    - **Misreads / rule breaks:** I stated that the shield was inside the difficulty
+      screen's Flash before checking; corrected in chat (a guess). It turned out to be a
+      Bink movie (next prompt).
+    - **How It Was Verified:** the SDK lines cited; a search of the SDK for .swf and .fla
+      (none).
+  - **Prompt:** "Someone is mentioning Bink & smacker about it. If this is too much. Just
+    get rid of the spinning element for now. What else is on the patch."
+    - **Provided:** found the shield movie: `Movies\CIN_XP_UI_LogoSpin.bk2`, played full
+      screen by the engine (X2TacticalGameRuleset.uc L2740-2741, XGStrategy.uc
+      L1189-1192). plans/patch-1018-plan.md section 2 is now "remove the image"; the rest of
+      the patch is listed in chat.
+    - **Misreads / rule breaks:** none.
+    - **How It Was Verified:** a listing of the game's Movies folder (names only) and an
+      SDK search for LogoSpin.
+
+### 2026-12-10 — Session 18 (continued, Claude): 1.0.18 written
+**Planned:** plans/patch-1018-plan.md, approved ("Approve, write it").
+
+**Changed:**
+- X2TC_CoopVisualWatcher: a plain move by this PC's own soldier (ownership on; both
+  roles) is followed only while that soldier is selected.
+  - WatchCamera adds no camera when another soldier is selected (log `camera: own move of
+    unit N not followed (unit M selected)`).
+  - New DropUnselectedOwnCamera removes the game's own camera in that case.
+  - Cameras on own plain moves are remembered (OwnFollows). DropOwnFollowsOnSelect
+    removes them when the selection changes (log `camera: stopped following unit N`).
+  - New helpers: SelectedUnitID, IsOwnPlainMove, IsPlainMove, IsLocalOwnSoldier.
+    ShouldSkipSmartCamera is unchanged.
+- X2TC_CoopRoom: shield, spin, the click test aid and their constants removed; the timer is
+  now RoomTick (dots and join state). Compact layout: header 355, status 440, buttons 520.
+  X2TC_CoopRoomBackdrop compact box: top 330, height 300.
+- X2TC_CoopSession.OnConnectionClosed: no "disconnected from the host" line once
+  bMissionEnded. X2TC_CoopInput: no "click ignored" line once the mission has ended.
+- Version 1.0.18; mod/README.md; checklists/patch-1018.md.
+
+**Checks:** tools/check_unrealscript.py over the 6 changed classes: 0 problems. All .uc files
+are CRLF. SDK: X2CameraStack.RemoveCamera L267 (a camera not on the stack is skipped; only
+none redscreens, guarded). Not built or tested in game.
+
+- **Session 18 prompt log (continued):**
+  - **Prompt:** "Approve, write it"
+    - **Provided:** the 1.0.18 code above, its checklist, README, this entry.
+    - **Misreads / rule breaks:** none known.
+    - **How It Was Verified:** syntax check 0 problems; CRLF scan; RemoveCamera read. The
+      camera behaviour needs Kc's run.

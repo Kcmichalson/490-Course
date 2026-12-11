@@ -247,7 +247,9 @@ function bool HandleKey(int ControllerId, name Key, EInputEvent EventType, optio
 			{
 				`log("Coop click (guest): left-click while input is off (input phase=" $ Follower.bInputPhase $ ", behind=" $ Follower.bBehind $ ", aiming=" $ class'X2TC_CoopTurnUI'.static.IsAiming() $ ")", , 'X2TC');
 			}
-			if (!IsPauseOrModalBlocked() && !IsDialogShowing() && !class'X2TC_CoopTurnUI'.static.IsAiming())
+			// 1.0.18: not after the mission has ended (clicks on the summary, Kc).
+			if (!IsPauseOrModalBlocked() && !IsDialogShowing() && !class'X2TC_CoopTurnUI'.static.IsAiming()
+				&& !(class'X2TC_CoopSession'.static.FindSession() != none && class'X2TC_CoopSession'.static.FindSession().bMissionEnded))
 			{
 				class'X2TC_CoopStatus'.static.Show(InputOffText(Follower), true);
 			}
@@ -339,7 +341,9 @@ function string InputOffText(X2TC_CoopReplayMgr Follower)
 	{
 		return "click ignored: it isn't XCOM's turn";
 	}
-	return "click ignored: your controls are off for now";
+	// 1.0.14: Kc's wording. In the 1.0.13 run every one of these came while the partner's
+	// own move was still replaying.
+	return "Command ignored, actions still pending";
 }
 
 function bool IsDialogShowing()

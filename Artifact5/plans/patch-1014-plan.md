@@ -1,4 +1,4 @@
-# Patch 1.0.14 plan (draft, not approved)
+# Patch 1.0.14 plan (approved by Kc, Session 18)
 
 From the 1.0.13 Run 1 (LOG.md, 2026-12-08). Kc: "Maybe skip animations at the start
 if possible when rejoining", and the status line reworded "Command ignored, actions
@@ -58,7 +58,7 @@ saved like the others). Off = the 1.0.13 behaviour, for comparison.
   14 times): force that frame's animation to finish. Needs SDK reading first.
 - The 9,121 engine `NotifyConnectionClosed` lines after the host closed (log size only).
 
-## Open points for Kc
+## Open points (answered by Kc: "Sounds good to me", the proposals as written)
 1. Keep the old animations for the current turn (from its turn start) instead of skipping
    everything received at JOIN? Simpler and safer to skip everything; proposed as above.
 2. The new switch on by default: yes?

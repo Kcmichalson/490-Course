@@ -58,7 +58,8 @@ const FIX_HACK_METER = 27;     // 0.9.9: the partner's hack meter shows the host
 const FIX_MC_GROUP = 28;       // 0.9.11: a mind-controlled unit leaves its old AI group (host)
 const FIX_DROP_LINK = 29;      // 1.0.2: the partner disconnects as soon as HOST DISCONNECTED shows
 const FIX_SIMULTANEOUS = 30;   // 1.0.7: client can move multiple soldiers in parallel (like SP)
-const FIX_COUNT = 31;
+const FIX_JOIN_SKIP = 31;      // 1.0.14: the partner skips the animations of the history it joins with
+const FIX_COUNT = 32;
 
 // The Verbose log switch at launch (true: playtest builds; false: Workshop releases).
 // 1.0.8: true in development builds until Kc asks for a Steam release (release checklist).
@@ -100,6 +101,7 @@ var config bool bHackMeterOff;
 var config bool bMCGroupOff;
 var config bool bDropLinkOff;
 var config bool bSimultaneousOff;
+var config bool bJoinSkipOff;
 var config bool bNoticeOfferedThisLaunch; // 1.0.3: the update window already had its one chance this launch
 var config bool bVerboseFlipped;    // true once the Verbose log switch differs from VERBOSE_DEFAULT
 
@@ -173,6 +175,7 @@ static function bool GetSwitch(int Fix)
 		case FIX_MC_GROUP:       return !default.bMCGroupOff;
 		case FIX_DROP_LINK:      return !default.bDropLinkOff;
 		case FIX_SIMULTANEOUS:   return !default.bSimultaneousOff;
+		case FIX_JOIN_SKIP:      return !default.bJoinSkipOff;
 	}
 	return false;
 }
@@ -212,6 +215,7 @@ static function SetSwitch(int Fix, bool bOn)
 		case FIX_MC_GROUP:       default.bMCGroupOff = !bOn; break;
 		case FIX_DROP_LINK:      default.bDropLinkOff = !bOn; break;
 		case FIX_SIMULTANEOUS:   default.bSimultaneousOff = !bOn; break;
+		case FIX_JOIN_SKIP:      default.bJoinSkipOff = !bOn; break;
 		default: return;
 	}
 	`log("Coop fixes: " $ FixName(Fix) @ "switched" @ (bOn ? "ON" : "OFF") $ ";" @ StateText(), , 'X2TC');
@@ -259,6 +263,7 @@ static function string FixName(int Fix)
 		case FIX_MC_GROUP:       return "Mind control: the unit leaves its old group";
 		case FIX_DROP_LINK:      return "Stability: partner drops the link when the host is lost";
 		case FIX_SIMULTANEOUS:   return "Partner: simultaneous soldier moves";
+		case FIX_JOIN_SKIP:      return "Partner: skip old animations when joining";
 	}
 	return "unknown fix" @ Fix;
 }
@@ -312,6 +317,7 @@ static function string ShortName(int Fix)
 		case FIX_MC_GROUP:       return "mc group";
 		case FIX_DROP_LINK:      return "drop link";
 		case FIX_SIMULTANEOUS:   return "simultaneous";
+		case FIX_JOIN_SKIP:      return "join skip";
 	}
 	return "fix" $ Fix;
 }

@@ -30,6 +30,12 @@
 //      Differences from stock: the stock action waits for its camera to arrive before the
 //      move goes on (L77-80); the watcher can't hold the action. A unit newly selected by
 //      the player is skipped, as in the stock action.
+//      1.0.18 (Kc: "Tab needs to cancel any camera tug that's in queue"): a plain move by
+//      this PC's own soldier is followed only while that soldier is still the selected
+//      one. Its camera isn't added (or the game's own is removed) when another soldier
+//      was selected first (the move's frame comes back from the host a moment after the
+//      click), and a camera following it is removed when another soldier is selected.
+//      Partner moves, enemies and moving attacks are unchanged.
 //  Its tick also drives the partner's lag samples (X2TC_CoopSession.LagTick,
 //  X2TC_CoopLagLog, 4 times a second), and through them catch-up and skip-ahead
 //  (X2TC_CoopCatchUp, X2TC_CoopSkipAhead), so it matters beyond logging.
@@ -64,11 +70,20 @@ struct CoopFogReveal
 	var Actor Viewer;
 };
 
+// 1.0.18: a follow camera on this PC's own soldier's plain move, still on the stack.
+struct CoopOwnFollow
+{
+	var X2Camera Cam;
+	var int UnitID;
+};
+
 var array<CoopFogReveal> Reveals;     // fog viewers this watcher made, still up
 var array<X2Action> HandledExits;      // exit-cover actions already looked at
 var array<X2Action> HandledCameras;    // camera actions already looked at
 var array<X2Action> DroppedCameras;    // 1.0.9: stock follow actions already looked at while OFF
 var int LogLines;
+var array<CoopOwnFollow> OwnFollows; // 1.0.18
+var int LastSelectedID;              // 1.0.18
 
 // One watcher in this map (called by X2TC_CoopSession at HOST and when the guest's
 // follower is installed).
@@ -121,8 +136,10 @@ event Tick(float DeltaTime)
 		HandledExits.Length = 0;
 		HandledCameras.Length = 0;
 		DroppedCameras.Length = 0;
+		OwnFollows.Length = 0;
 		return;
 	}
+	DropOwnFollowsOnSelect();
 	if (class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_FOG_REVEAL))
 	{
 		WatchExitCover(VisMgr, Tree);
@@ -249,7 +266,10 @@ function WatchCamera(XComGameStateVisualizationMgr VisMgr, X2Action Tree)
 		HandledCameras.AddItem(CameraAction);
 		if (CameraAction.FollowCamera != none)
 		{
-			DropSkippedStockCamera(VisMgr, Tree, CameraAction); // 1.0.13
+			if (!DropUnselectedOwnCamera(VisMgr, Tree, CameraAction)) // 1.0.18
+			{
+				DropSkippedStockCamera(VisMgr, Tree, CameraAction); // 1.0.13
+			}
 			continue;
 		}
 		if (CameraAction.bNewUnitSelected || CameraAction.AbilityToFrame == none)
@@ -270,13 +290,19 @@ function WatchCamera(XComGameStateVisualizationMgr VisMgr, X2Action Tree)
 			continue;
 		}
 		AbilityTemplate = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate(CameraAction.AbilityToFrame.InputContext.AbilityTemplateName);
+		SourceUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(CameraAction.AbilityToFrame.InputContext.SourceObject.ObjectID));
 		if (class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_SMART_CAMERA))
 		{
-			SourceUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(CameraAction.AbilityToFrame.InputContext.SourceObject.ObjectID));
 			if (ShouldSkipSmartCamera(SourceUnit, AbilityTemplate))
 			{
 				continue;
 			}
+		}
+		// 1.0.18: not for a soldier of ours that is no longer selected.
+		if (IsOwnPlainMove(SourceUnit, AbilityTemplate) && SourceUnit.ObjectID != SelectedUnitID())
+		{
+			WatchLog("camera: own move of unit" @ SourceUnit.ObjectID @ "not followed (unit" @ SelectedUnitID() @ "selected)");
+			continue;
 		}
 		// as X2Action_CameraFollowUnit's Begin (L66-73)
 		FollowCamera = new class'X2Camera_FollowMovingUnit';
@@ -289,6 +315,10 @@ function WatchCamera(XComGameStateVisualizationMgr VisMgr, X2Action Tree)
 		FollowCamera.bLockFloorZ = CameraAction.bLockFloorZ;
 		FollowCamera.CameraTag = CameraAction.CameraTag;
 		`CAMERASTACK.AddCamera(FollowCamera);
+		if (IsOwnPlainMove(SourceUnit, AbilityTemplate))
+		{
+			RememberOwnFollow(FollowCamera, SourceUnit.ObjectID);
+		}
 		WatchLog("follow camera added for unit" @ CameraAction.AbilityToFrame.InputContext.SourceObject.ObjectID @ "(tag" @ CameraAction.CameraTag $ ")");
 	}
 }
@@ -374,6 +404,126 @@ function DropSkippedStockCamera(XComGameStateVisualizationMgr VisMgr, X2Action T
 	}
 	`CAMERASTACK.RemoveCamera(CameraAction.FollowCamera);
 	WatchLog("skip own moves: removed the game's own follow camera for unit" @ SourceUnit.ObjectID @ "(" $ CameraAction.AbilityToFrame.InputContext.AbilityTemplateName $ ", concealed=" $ SourceUnit.IsConcealed() $ ")");
+}
+
+// 1.0.18: the game's own follow camera (concealed soldiers, X2Action_CameraFollowUnit.uc
+// L52-58) on a plain move by a soldier of ours: removed when that soldier is no longer
+// selected; otherwise remembered, so selecting another soldier removes it. True when removed.
+function bool DropUnselectedOwnCamera(XComGameStateVisualizationMgr VisMgr, X2Action Tree, X2Action_CameraFollowUnit CameraAction)
+{
+	local array<X2Action> RemoveNodes;
+	local X2AbilityTemplate AbilityTemplate;
+	local XComGameState_Unit SourceUnit;
+	local int j;
+
+	if (CameraAction.AbilityToFrame == none || `CAMERASTACK == none)
+	{
+		return false;
+	}
+	SourceUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(CameraAction.AbilityToFrame.InputContext.SourceObject.ObjectID));
+	AbilityTemplate = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager().FindAbilityTemplate(CameraAction.AbilityToFrame.InputContext.AbilityTemplateName);
+	if (!IsOwnPlainMove(SourceUnit, AbilityTemplate))
+	{
+		return false;
+	}
+	VisMgr.GetNodesOfType(Tree, class'X2Action_CameraRemove', RemoveNodes);
+	for (j = 0; j < RemoveNodes.Length; j++)
+	{
+		if (RemoveNodes[j] != none && RemoveNodes[j].bCompleted && RemoveNodes[j].StateChangeContext == CameraAction.StateChangeContext)
+		{
+			return true; // the stock remove already took it off the stack
+		}
+	}
+	if (SourceUnit.ObjectID == SelectedUnitID())
+	{
+		RememberOwnFollow(CameraAction.FollowCamera, SourceUnit.ObjectID);
+		return false;
+	}
+	`CAMERASTACK.RemoveCamera(CameraAction.FollowCamera);
+	WatchLog("camera: own move of unit" @ SourceUnit.ObjectID @ "not followed (unit" @ SelectedUnitID() @ "selected; the game's own camera removed)");
+	return true;
+}
+
+function RememberOwnFollow(X2Camera Cam, int UnitID)
+{
+	local CoopOwnFollow Entry;
+
+	Entry.Cam = Cam;
+	Entry.UnitID = UnitID;
+	OwnFollows.AddItem(Entry);
+}
+
+// 1.0.18: another soldier was selected (Tab, NEXT SOLDIER, a click): cameras still
+// following plain moves of our other soldiers are removed at once. A camera its own move
+// already removed is no longer on the stack; removing it again changes nothing
+// (X2CameraStack.RemoveCamera L267).
+function DropOwnFollowsOnSelect()
+{
+	local int Selected, i;
+
+	Selected = SelectedUnitID();
+	if (Selected == LastSelectedID)
+	{
+		return;
+	}
+	LastSelectedID = Selected;
+	for (i = OwnFollows.Length - 1; i >= 0; i--)
+	{
+		if (OwnFollows[i].UnitID == Selected)
+		{
+			continue;
+		}
+		if (OwnFollows[i].Cam != none && `CAMERASTACK != none)
+		{
+			`CAMERASTACK.RemoveCamera(OwnFollows[i].Cam);
+			WatchLog("camera: stopped following unit" @ OwnFollows[i].UnitID @ "(unit" @ Selected @ "selected)");
+		}
+		OwnFollows.Remove(i, 1);
+	}
+}
+
+function int SelectedUnitID()
+{
+	local XComTacticalController TacticalController;
+
+	TacticalController = XComTacticalController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
+	return TacticalController != none ? TacticalController.GetActiveUnitStateRef().ObjectID : 0;
+}
+
+// 1.0.18: a plain move (not an attack) by a soldier this PC's player controls.
+function bool IsOwnPlainMove(XComGameState_Unit SourceUnit, X2AbilityTemplate AbilityTemplate)
+{
+	return IsLocalOwnSoldier(SourceUnit) && IsPlainMove(AbilityTemplate);
+}
+
+function bool IsPlainMove(X2AbilityTemplate AbilityTemplate)
+{
+	return AbilityTemplate != none
+		&& (AbilityTemplate.bSkipFireAction || AbilityTemplate.Hostility == eHostility_Movement || AbilityTemplate.Hostility == eHostility_Neutral);
+}
+
+// A soldier owned by this PC's player (ownership on). With ownership off every soldier is
+// shared, and none counts as this PC's own.
+function bool IsLocalOwnSoldier(XComGameState_Unit SourceUnit)
+{
+	local X2TC_CoopSession Session;
+	local int OwnerValue;
+
+	if (SourceUnit == none || SourceUnit.GetTeam() != eTeam_XCom)
+	{
+		return false;
+	}
+	Session = class'X2TC_CoopSession'.static.FindSession();
+	if (Session == none || !Session.IsActive() || !Session.OwnershipOn())
+	{
+		return false;
+	}
+	OwnerValue = class'X2TC_CoopOwnership'.static.GetOwner(SourceUnit);
+	if (Session.Role == eCoopRole_Host)
+	{
+		return OwnerValue != class'X2TC_CoopOwnership'.const.OWNER_GUEST;
+	}
+	return Session.Role == eCoopRole_Guest && OwnerValue == class'X2TC_CoopOwnership'.const.OWNER_GUEST;
 }
 
 // 1.0.7 smart follow: skip plain non-attack moves by the local player's own units (you

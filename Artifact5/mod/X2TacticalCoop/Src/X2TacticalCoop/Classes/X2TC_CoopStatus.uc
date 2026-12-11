@@ -7,6 +7,8 @@
 //  showed nothing on the main menu, so this is now the mod's own text on
 //  whatever screen is on top; a new status moves it to the current screen. Finished
 //  states remove themselves after a few seconds.
+//  1.0.16: while the co-op room is open (X2TC_CoopRoom), the line shows inside the room
+//  instead, in the title font.
 //
 //  Relies on (paths in Development\SrcOrig):
 //    XComGame\Classes\UIScreenStack.uc  (GetCurrentScreen)
@@ -26,8 +28,15 @@ static function Show(string Text, optional bool bDone)
 	local XComPlayerController PC;
 	local UIScreen Screen;
 	local UIText StatusText, OldText;
+	local X2TC_CoopRoom Room;
 
 	`log("Coop status:" @ Text, , 'X2TC');
+	Room = class'X2TC_CoopRoom'.static.FindOpen();
+	if (Room != none)
+	{
+		Room.ShowStatus(Text);
+		return;
+	}
 	PC = XComPlayerController(class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController());
 	if (PC == none || PC.Pres == none || PC.Pres.ScreenStack == none)
 	{

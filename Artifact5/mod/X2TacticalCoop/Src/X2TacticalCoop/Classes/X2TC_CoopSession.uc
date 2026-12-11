@@ -3505,6 +3505,13 @@ function OnMapCleanup()
 	{
 		return;
 	}
+	// 1.0.17: the partner left its co-op mission another way than LEAVE (the pause menu's
+	// exit): the next main menu opens the co-op room too. Not while a JOIN loads the
+	// mission (the main menu map closes then; the follower isn't installed yet).
+	if (Role == eCoopRole_Guest && bFollowerInstalled)
+	{
+		class'X2TC_CoopRoomState'.static.SetLanding("left the mission another way");
+	}
 	if (!class'X2TC_CoopFixes'.static.IsOn(class'X2TC_CoopFixes'.const.FIX_CRASH_CLEANUP))
 	{
 		`log("Coop cleanup: the map is closing with the session open (" $ RoleName() $ "); crash cleanup is off, nothing done", , 'X2TC');
@@ -4113,7 +4120,9 @@ function OnConnectionClosed(int ConnectionIdx)
 	local X2TC_CoopReplayMgr Follower;
 
 	`log("Coop" @ RoleName() $ ": connection closed (connection" @ ConnectionIdx $ ")", , 'X2TC');
-	if (Role != eCoopRole_Host)
+	// 1.0.18: after a finished mission the host closing the session is expected; no
+	// "disconnected" line then (Kc).
+	if (Role != eCoopRole_Host && !bMissionEnded)
 	{
 		class'X2TC_CoopStatus'.static.Show("disconnected from the host", true);
 	}
@@ -5623,6 +5632,9 @@ function LeaveAsGuest()
 	local PlayerController PC;
 
 	`log("Coop guest: LEAVE clicked (frames=" $ `XCOMHISTORY.GetNumGameStates() $ ", moves sent=" $ MovesSent $ ")", , 'X2TC');
+	// 1.0.15: every way out of the partner's mission comes here, so the next main menu
+	// opens the co-op room (X2TC_CoopRoomState, X2TC_CoopMenuBar).
+	class'X2TC_CoopRoomState'.static.SetLanding(bMissionEnded ? "mission over" : "left the mission");
 	TearDown("guest left", true);
 	PC = class'WorldInfo'.static.GetWorldInfo().GetALocalPlayerController();
 	`log("Coop guest: disconnected; opening the main menu:" @ LEAVE_MAP_COMMAND, , 'X2TC');

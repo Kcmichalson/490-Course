@@ -29,11 +29,13 @@ X2TacticalCoop/Src/X2TacticalCoop/Classes/  UnrealScript classes (34):
     X2TC_InviteListener                       an accepted Steam co-op invite joins from the main menu
   The partner's screen
     X2TC_CoopReplayMgr                        the partner's replay manager: follows the host's history,
-                                              captures the partner's orders, switches its input
+                                              captures the partner's orders, switches its input; skips
+                                              the animations of the history it joins with (1.0.14)
     X2TC_CoopCatchUp                          the game's fast mode on the partner while it's behind
     X2TC_CoopSkipAhead                        jumps the partner's replay to the present when it's more
                                               than 10 s behind
-    X2TC_CoopVisualWatcher                    fog reveal and the follow camera as in single player; drives
+    X2TC_CoopVisualWatcher                    fog reveal and the follow camera as in single player (1.0.18: own
+                                              moves followed only while selected); drives
                                               the partner's lag samples
   Ownership and rules
     X2TC_CoopOwnership                        who owns each soldier (P1 host, P2 partner); can-act checks
@@ -50,7 +52,13 @@ X2TacticalCoop/Src/X2TacticalCoop/Classes/  UnrealScript classes (34):
     X2TC_CoopListener                         the co-op controls on the main menu and the tactical HUD;
                                               closes the stock replay screen on the partner
     X2TC_CoopMenuBar                          the CO-OP button in the retail main menu's bottom row
-    X2TC_CoopJoinScreen                       JOIN (STEAM), JOIN BY IP and CANCEL (1.0.1)
+    X2TC_CoopRoom                             the co-op room CO-OP opens and the partner lands in after a
+                                              mission: REJOIN LAST HOST, JOIN BY IP, JOIN (STEAM), LEAVE (1.0.15);
+                                              1.0.16: status inside, stays open while joining; 1.0.18: no image
+    X2TC_CoopRoomBackdrop                     the room's panel, styled like the game's pop-ups (1.0.16; 1.0.17)
+    X2TC_CoopRoomState                        the room's launch-only values: land in the room, last address
+    X2TC_CoopLastMissionScreen                the last mission's summary panel under the room (1.0.15)
+    X2TC_CoopJoinScreen                       JOIN (STEAM), JOIN BY IP and CANCEL (1.0.1; unused from 1.0.15)
     X2TC_CoopUpdateNotice                     the main menu's "what's new" window above CO-OP (1.0.3)
     X2TC_CoopMenu                             the Co-op icon and its panel on the tactical HUD (incl. FOLLOW CAM)
     X2TC_CoopSquadScreen                      the owner of each soldier and the session's settings
@@ -68,7 +76,7 @@ X2TacticalCoop/Src/X2TacticalCoop/Classes/  UnrealScript classes (34):
     X2TC_CoopPauseListener                    the pause menu pauses as in single player
     X2TC_CoopSummaryListener                  partner post-mission UIMissionSummary -> MAIN MENU (1.0.7)
     X2TC_LastMission                          keeps the partner's last summary values for this launch,
-                                              for the co-op room (1.0.13; logged, not shown yet)
+                                              for the co-op room (1.0.13; shown in the room from 1.0.15)
   Start-up and diagnostics
     X2DownloadableContentInfo_X2TacticalCoop  the version (X2TC_VERSION); after templates are created:
                                               the loaded and version lines, Skulljack calc, and session-only rules

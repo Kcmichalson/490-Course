@@ -9,9 +9,11 @@ Updated 2026-11-29 for the 1.0.0 build.
 - [x] Notes: `release/update-notes-1.1.md` (change note and What's new block).
 - [x] `release/workshop-description.md` and `release/known-issues.md` updated for 1.1.
 - [ ] Kc reads the three files above.
-- [ ] Build, package `--version 1.1.0`, and send the friend the zip.
-- [ ] Tonight's test passes: `checklists/release-11-friend.md` (solo part 0 and the Steam
-      friend), with logs read and recorded in LOG.md.
+- [x] Build, package `--version 1.1.0`, and send the friend the zip.
+- [x] The Steam friend test passed (2026-12-11, LOG.md; Kc confirmed parallel moves on
+      both PCs). Part 0 and the mismatch check were left for later (Kc).
+- [x] The SDK's built mod is 1.1.0 (the .u has 1.1.0, the new bullets and Verbose off), and
+      the .XComMod has publishedFileId=3847962847.
 - [ ] Upload with the Alternative Mod Uploader to item 3847962847: paste the change note
       and the description, with the Highlander still listed as required.
 - [ ] After the upload: delete the local `Mods\X2TacticalCoop` on both PCs (and the

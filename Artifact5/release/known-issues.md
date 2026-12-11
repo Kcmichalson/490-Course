@@ -35,6 +35,7 @@ LOG.md; unconfirmed items are marked.
 | Partner: aiming a grenade or other area ability also shows a move line; healing a soldier the partner doesn't own shows no highlight | Both actions work |
 | The host can't save while the partner's action is playing | Save between actions |
 | A few enemy effects the game rebuilds after a load can be missing (an Archon's Blazing Pinions in the air, Codex and Avatar warning effects) | The live warnings and the attacks themselves work |
+| After a join refused for a mod difference, the partner's next invite can be ignored (seen once, 1.1.0) | Click CO-OP on the main menu (it cancels the old join), then accept the invite or use JOIN (STEAM) |
 | Unconfirmed: enemies moving in the fog showed health bars and paths on the partner's screen | Reported once (0.8.8); not seen since |
 | Seen once (1.0.18): the partner's screen showed an enemy's death a few seconds before the host's | Visual only; the cause is not known |
 | Unconfirmed: the partner's game crashed a few seconds after joining | Seen twice (0.9.1, 0.9.3); not seen in about eight runs since |

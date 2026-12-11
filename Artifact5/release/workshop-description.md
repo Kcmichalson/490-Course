@@ -79,6 +79,7 @@ Two players, one XCOM squad. Fireteam adds networked two-player co-op to XCOM 2:
 [*]For the partner, Ctrl+right-click waypoints don't work, and doors open from the hotbar but not with a click.
 [*]The ADVENT crate airlift and some loot markers look wrong on the partner's screen.
 [*]The host can't save while the partner's action is playing; quicksave and quickload are off while connected.
+[*]If a join was refused for a mod difference, click CO-OP on the main menu before accepting the next invite.
 [*]Start the game before accepting an invite; an invite accepted while the game is closed doesn't join.
 [/list]
 

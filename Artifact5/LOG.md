@@ -12689,3 +12689,84 @@ are CRLF. No 1.0.x version string is left in the mod (only comments). Not built 
       (READY), which the partner no longer has; fixed.
     - **How It Was Verified:** syntax check 0 problems; CRLF scan; menu labels checked in
       X2TC_CoopListener.uc L133-149 and X2TC_CoopRoom.uc L134-137. Not built.
+  - **Prompt:** "So there's nothing else you'd advise testing/adding before the next steam
+    release besides the friend session?"
+    - **Provided:** three suggested tests: a 1.0.5 partner joining a 1.1 host, an old
+      campaign save, and a mod-list mismatch. No files changed in that turn.
+    - **Misreads / rule breaks:** none known.
+  - **Prompt:** "I trust an upgrade would be fine. It's not a big concern of mine. I can do
+    the mod mismatch now and then we'll do the friend test with lobby"
+    - **Decision (Kc):** no upgrade or old-save tests for 1.1; the mod-mismatch check now,
+      then the friend test.
+    - **Provided:** Part 0b (M.1-M.5) in checklists/release-11-friend.md: the earlier
+      mismatch steps (patch-1013-full.md 2.1-2.5), redone for 1.1.0 and the co-op room.
+    - **Misreads / rule breaks:** none known.
+    - **How It Was Verified:** the box's buttons are checked in X2TC_CoopSession.uc
+      L3117-3137 (OK, COPY LIST). Not run.
+  - **Prompt:** "so send them the current 1.1 zip right"
+    - **Provided:** yes. local/release/X2TacticalCoop-1.1.0.zip (12-10 22:01) postdates the
+      last source edits (21:56). Its X2TacticalCoop.u (22:01) holds "1.1.0" and "New co-op
+      room"; its only "1.0.19" text is in source comments the .u embeds.
+    - **Misreads / rule breaks:** none known.
+    - **How It Was Verified:** file times; the zip read with Python zipfile.
+  - **Prompt:** "doing the steam friend test now. Will do everything else later. Give me the
+    checklist for them, ideally as short as possible"
+    - **Decision (Kc):** the Steam friend test now; Part 0 and the mismatch check later.
+    - **Provided:** a short sheet for the friend in chat (setup, then the steps from Part 1-2
+      of checklists/release-11-friend.md in player words); not saved as a file.
+    - **Misreads / rule breaks:** none known.
+
+### 2026-12-11 — Session 18 (continued, Claude): 1.1.0 Steam friend run read
+Game build 8270065 (not re-read today). Logs: local/m8-logs/m8-110-pc-1.log (the launch with
+the 50 dummy mods), m8-110-pc-2.log (relaunched), m8-110-friend-2.log (one launch for both
+attempts). All 1.1.0, Verbose off, with 0 script warnings or Accessed None. Kc reported no
+item results apart from the notes below.
+
+**Shown:**
+- Mismatch: the friend's join on the dummy-mod launch logged `CONTENT MISMATCH ... host
+  only: mod:X2TC_DummyMod_Test_01...` (friend 72.24 s); Kc saw the warning.
+- **Problem:** after that, the friend stayed on the main menu without relaunching, and their
+  session stayed open. The next invite was dropped: `co-op invite again while joining or
+  connected; ignored` (131.99 s). CO-OP cancelled the old join (`connecting cancelled`,
+  151.22 s), and a second CO-OP opened the room.
+- Steam join from the room: JOIN (STEAM) armed (153.25 s); invite 157.51 s; connected at
+  5 s; mods match; history of 1,581 frames received (170.09 s); mission loaded; `joined`
+  176.71 s (about 19 s from accepting). Join catch-up: 1,580 frames skipped in 1.5 s. This
+  is the first Steam join tested since 0.9.8.
+- Owner memory across a restart: the host's `Coop memory: 3 entries ... for this campaign`,
+  and units 30, 59 and 86 went to P2 at the join (PC-2 89.81 s). This is the first time a
+  test showed 1.0.10 working.
+- Partner hack (unit 86): the host's roll shown (90, 100%); the release needed 5 repeats;
+  a 10 s skip-ahead after it.
+- Tab: 8 `Tab -> soldier 1` lines; the log doesn't show whether parallel moves were tried.
+- Mission end: the summary, then MAIN MENU, then the room with the mission panel. The
+  OPPONENT LEFT message was removed. No "disconnected" line.
+
+**Changed:** release/known-issues.md and workshop-description.md (the ignored-invite issue
+and its workaround); release/update-notes-1.1.md (the squad split remembered, moved out of
+"Left out"); plans/stretch-roadmap.md 11g (Kc's catch-up indicator idea) and 11h (the
+ignored-invite fix idea).
+
+- **Session 18 prompt log (continued):**
+  - **Prompt:** "Accidently launched with all the mods, they joined and it gave the
+    incompatible mods warning. Relaunched, they joined. Maybe add an indicator for how much
+    the friend has to catch up when loading a save game to the white status thing in the
+    future. Logs attached. Look good for release?"
+    - **Provided:** the reading above. Verdict: releasable, with the ignored-invite
+      problem documented as a known issue and planned for after 1.1.
+    - **Misreads / rule breaks:** none known.
+    - **How It Was Verified:** the three logs read (times cited); X2TC_CoopSession.uc
+      OnConnectionClosed and the invite guard (L830-842) read to explain the ignored invite.
+  - **Prompt:** "It worked, they confirmed it. I also was able to move a soldier while they
+    moved. Please prep the mod for release and give me the steps"
+    - **Shown (Kc):** parallel moves worked for the friend, and the host moved a soldier
+      at the same time.
+    - **Provided:** release/update-notes-1.1.md (the test sentence) and
+      release-checklist.md (build and friend test checked). A read-only check of the SDK's
+      built mod: X2TacticalCoop.XComMod (12-10 22:00) has publishedFileId=3847962847 and
+      the Title and Description; Script\X2TacticalCoop.u (22:01) holds 1.1.0, the new
+      bullets and `VERBOSE_DEFAULT = false`. 46 files, 1.9 MB: Config (3 inis),
+      Localization, Script, Src, PublishedFileId.ID. The upload steps are in chat, from the
+      1.0.0 upload in Session 8 (LOG.md L8333-8680).
+    - **Misreads / rule breaks:** none known.
+    - **How It Was Verified:** the files read in place; nothing in the SDK changed.

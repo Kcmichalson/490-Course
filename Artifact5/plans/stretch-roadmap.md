@@ -1116,6 +1116,17 @@ compatibility (every soldier mod's data on copied units).
 ---
 
 ## Goal 11: smaller items
+**11g. Catch-up progress on the status line (Kc, 2026-12-11).** Kc: "Maybe add an
+indicator for how much the friend has to catch up when loading a save game to the white
+status thing in the future." The partner's status line shows "connected; receiving the
+mission..." with no progress. Idea: show the frames received and replayed while it loads.
+Not planned yet.
+
+**11h. A join refused for a mod difference left the partner's session open (1.1.0
+friend run).** The next invite was ignored ("co-op invite again while joining or
+connected") until CO-OP cancelled the old join. Fix idea: reset the guest session when
+the connection closes before the mission loads. Needs a plan.
+
 **11a. Saves that don't need the mod (planned for 1.0.2; audit finding 2).**
 - Today the co-op passive is added to every character template at
   start-up, so every tactical save needs the mod.

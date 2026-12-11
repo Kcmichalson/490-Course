@@ -19,6 +19,20 @@ anything not Pass. Times from the Windows clock are only needed where asked.
      and `m8-110-laptop-0.log`.
      If 0.2-0.5 fail, stop here and send me the logs before tonight.
 
+## Part 0b: mod mismatch (PC + laptop, by IP, about 15 minutes)
+M.1. Laptop: tick **one extra mod** that the PC doesn't have (Fair Lost Targeting, 1123260291,
+     as before). Launch both.
+M.2. PC: load a mission save, HOST BY IP. Laptop: CO-OP → JOIN BY IP.
+     **Report** for each PC: the box's title, whether it names the extra mod, its buttons
+     (expected: OK and COPY LIST), and where the laptop ends up (the room or the main menu).
+M.3. On each PC: click **COPY LIST**, paste into Notepad, and save as
+     `local\m8-logs\m8-110-copy-pc.txt` / `m8-110-copy-laptop.txt`. **Report:** did the
+     list paste (y/n)?
+M.4. Laptop: JOIN BY IP again, and this time click **OK** on each PC. **Report:** the box
+     closes (y/n).
+M.5. Quit both. Save the logs as `m8-110-pc-mismatch.log` and `m8-110-laptop-mismatch.log`.
+     Then untick the extra mod on the laptop.
+
 ## Part 1: the friend's setup (send them this part)
 1.1. **Untick or unsubscribe** "Fireteam: Networked Co-Op" on the Workshop (it's the old 1.0.5).
      Then unzip the zip you get into

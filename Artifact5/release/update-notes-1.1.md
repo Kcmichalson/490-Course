@@ -1,9 +1,9 @@
 # Fireteam: Networked Co-Op 1.1: update notes (draft)
 
 These are the changes since the last Workshop version (1.0.5). Every item below was seen
-working in a test run (LOG.md, 1.0.7-1.0.19, game build 8270065). The Steam join from the
-co-op room is tested in the 1.1 friend run (checklists/release-11-friend.md); hold the
-upload until that passes.
+working in a test run (LOG.md, 1.0.7-1.1.0, game build 8270065), including the 1.1.0 Steam
+friend run on 2026-12-11 (the room, the Steam join, parallel moves on both PCs, the mission
+end).
 
 ## 1. Steam change note (paste into the uploader's change-note field)
 
@@ -18,6 +18,7 @@ New:
   The camera follows the soldier you have selected.
 
 Also:
+- The host's squad split is remembered for the same campaign, even after a restart.
 - Joining or rejoining mid-mission is much faster: the partner skips the animations of
   everything that already happened.
 - At the end of a mission, the partner sees the game's own mission summary, then returns
@@ -44,7 +45,6 @@ Also:
 Version 1.1.0: "New co-op room", "Move soldiers in parallel".
 
 ## Left out (not shown in a test yet)
-- Squad assignments remembered across a game restart (1.0.10).
 - COPY LIST for a mod-list difference (1.0.11).
 - The host can no longer loot or use objects with the partner's soldier while viewing it (1.0.8).
 - Long mod lists sent a few pieces at a time (1.0.8).

@@ -1,11 +1,9 @@
-# Fireteam: Networked Co-Op: known issues (draft for 1.0.8)
+# Fireteam: Networked Co-Op: known issues (1.1)
 
-Status as of `1.0.7` (2026-12-04, game build `8270065`), with `1.0.8` fixes pending
-in-game verification (`checklists/patch-108.md`). PC host plus laptop partner over
-direct IP (note: the final `"read-only"` → `"view-only"` status wording change was not
-re-tested separately after the `1.0.5` spot-check); Steam joins were last tested with `0.9.8`
-(2026-11-28), and nothing on the Steam path has changed since. Every line here comes from a test
-run recorded in LOG.md; unconfirmed or pending items are marked.
+Status as of `1.1.0` (2026-12-10, game build `8270065`). PC host plus laptop partner over
+direct IP through 1.0.19; the Steam join is tested in the 1.1 friend run
+(checklists/release-11-friend.md). Every line here comes from a test run recorded in
+LOG.md; unconfirmed items are marked.
 
 ## Limits by design
 - **Two players only.** Part of the game's network code is fixed at two.
@@ -34,24 +32,25 @@ run recorded in LOG.md; unconfirmed or pending items are marked.
 | Partner: ADVENT crate airlift plays from the wrong place, and the old crate stays visible | Visual only |
 | Partner: after a `Reload`, the ammo bar can stay empty; flashbang `"Blinded!"` flyover can miss | Visual only; the ammo and status apply normally |
 | Partner: joining mid-turn in a cutscene-heavy mission (seen on *Lost and Abandoned* Part 1) can leave `"THE LOST"` banner up until the next XCOM turn; skipped Lost deaths can leave dead models standing | Clears on the next XCOM turn; dead units cannot act |
-| Partner: moving multiple soldiers at once | Simultaneous moves added in `1.0.7` (`1.0.8` fixes lingering movement line, double-click queuing on a walking unit, and pauses P2 input while P1 acts) |
 | Partner: aiming a grenade or other area ability also shows a move line; healing a soldier the partner doesn't own shows no highlight | Both actions work |
 | The host can't save while the partner's action is playing | Save between actions |
 | A few enemy effects the game rebuilds after a load can be missing (an Archon's Blazing Pinions in the air, Codex and Avatar warning effects) | The live warnings and the attacks themselves work |
 | Unconfirmed: enemies moving in the fog showed health bars and paths on the partner's screen | Reported once (0.8.8); not seen since |
+| Seen once (1.0.18): the partner's screen showed an enemy's death a few seconds before the host's | Visual only; the cause is not known |
 | Unconfirmed: the partner's game crashed a few seconds after joining | Seen twice (0.9.1, 0.9.3); not seen in about eight runs since |
 
 If something misbehaves, **CO-OP: EXPERIMENTAL FIXES** on the tactical screen turns
 individual fixes off, or all of them at once with SAFE MODE.
 
-## Fixed in 1.0.1–1.0.5
+## Fixed in 1.0.1–1.1.0
 - **1.0.1:** Early partner drop before replay starts no longer blocks rejoins; leaving via `CO-OP: LEAVE` no longer shows `HOST DISCONNECTED`; main-menu `CO-OP` box adds `CANCEL` so Escape no longer opens `JOIN BY IP`.
 - **1.0.2:** Stale connections from an earlier mission no longer drop the real partner after 60 s.
 - **1.0.3:** Added the main-menu update notice window (`X2TC_CoopUpdateNotice`).
 - **1.0.4:** Chunked mod/DLC handshake and 800-byte remote-command size guard fix disconnects when 42+ mods are active.
 - **1.0.5:** Multi-part Stage 2/3 map load (`PlotMapName`), inspecting spent and partner soldiers view-only with greyed-out abilities, partner detection tiles, session-only rules for solo saves, and pause-menu hotkey guard.
+- **1.0.9-1.1.0:** the co-op room (join by Steam or IP, rejoin, the last mission's results), faster mid-mission joins (past animations skipped), the camera follows only the partner's selected soldier, the lost-host message returns to the room, no "OPPONENT LEFT" box after co-op, no challenge-mode score screen on the partner, and Verbose off by default.
 - **1.0.7 (tested LAN):** Removed `X2TC_Action_CameraFollowUnit` override (`0 class overrides`), added follow-cam toggle + vanilla `UIMissionSummary` on partner (`MAIN MENU`), and added simultaneous client soldier moves (`checklists/patch-107.md`, `m7-107`).
-- **1.0.8 (pending test):** Moved `CO-OP: FOLLOW CAM [ON/OFF]` into the `Co-op` dropdown, hid partner `CO-OP: END TURN (READY)`, restored single-player-style follow on own/VIP moves with `Tab` camera break and P1-action input lock, polished simultaneous client moves (immediate path hide and no double-queuing on a moving unit), and hardened `DoNoiseAlert` scrub (`Pre`/`PostBuildVisualizationFn`).
+- **1.0.8:** Moved `CO-OP: FOLLOW CAM [ON/OFF]` into the `Co-op` dropdown, hid partner `CO-OP: END TURN (READY)`, restored single-player-style follow on own/VIP moves with `Tab` camera break and P1-action input lock, polished simultaneous client moves (immediate path hide and no double-queuing on a moving unit), and hardened `DoNoiseAlert` scrub (`Pre`/`PostBuildVisualizationFn`).
 
 ## Fixed during the 0.9 tests
 - The partner's hack meter now shows the host's roll (0.9.9).

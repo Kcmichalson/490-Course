@@ -12622,3 +12622,70 @@ m8-1019-laptop-1.log. Both 1.0.19. 0 script warnings or Accessed None in either.
     - **Misreads / rule breaks:** in the turn before, I said the run was not reported
       instead of checking local/m8-logs for new logs first.
     - **How It Was Verified:** both logs read (times cited); build ID re-read.
+
+### 2026-12-10 — Session 18 (continued, Claude): 1.1 release plan and tonight's test (no code)
+**Decision (Kc):** the next Workshop release is 1.1, headlined by "tab-movement" and the
+lobby screen (the co-op room). Kc has a Steam friend to test with tonight.
+**Changed:** plans/release-11-plan.md (draft, not approved); checklists/release-11-friend.md.
+
+- **Session 18 prompt log (continued):**
+  - **Prompt:** "What's next on the patch list? What do I need before a new steam release for
+    tonight"
+    - **Provided:** no open patch items after 1.0.19. Older open items: 1.0.13 Run 2, the
+      partner's hack screen, the early Gatekeeper kill. Release needs: Verbose off, a
+      version, update notes, known issues, a smoke test, and Kc's upload. The Steam
+      invite join is untested since 0.9.8.
+    - **Misreads / rule breaks:** none known. No LOG.md entry was written in that turn
+      (no files changed); it is logged here.
+    - **How It Was Verified:** release/release-checklist.md; LOG.md L11465-11530 and
+      L12035-12120; plans/stretch-roadmap.md L61-88; `VERBOSE_DEFAULT = true` in
+      X2TC_CoopFixes.uc L66.
+  - **Prompt:** "We'll make the next steam release 1.1 with the main changes going to be
+    tab-movement (whatever is best to call it) and a lobby screen. I'll have a steam friend
+    to test it with tonight. Tell me what to test before the game."
+    - **Provided:** the release plan (version 1.1.0, Verbose off, two notice bullets with
+      proposed names "New co-op room" and "Move soldiers in parallel"), and a checklist: a
+      solo IP check, the friend's setup, and the Steam test.
+    - **Misreads / rule breaks:** none known. "Before the game" was read as tonight's test
+      list, with a solo check before the friend joins.
+    - **How It Was Verified:** button labels checked in the source (JOIN (STEAM), JOIN BY
+      IP, REJOIN LAST HOST, "Verbose log"). Not run.
+
+### 2026-12-10 — Session 18 (continued, Claude): 1.1.0 prepared for release
+**Planned:** plans/release-11-plan.md, approved. The proposed bullet names were used.
+
+**Changed:**
+- X2DownloadableContentInfo_X2TacticalCoop.uc: `X2TC_VERSION = "1.1.0"`.
+- X2TC_CoopFixes.uc: `VERBOSE_DEFAULT = false`.
+- X2TC_CoopUpdateNotice.uc: BULLET_1 "New co-op room", BULLET_2 "Move soldiers in parallel".
+- release/update-notes-1.1.md (new): the change note, the What's new block, and the window
+  text. Only changes a test showed are listed. Four untested ones are listed apart: owner
+  memory (1.0.10), COPY LIST (1.0.11), the host loot guard and the paced mod list (1.0.8;
+  the 1.0.8 run: "Own loot/door: not tested").
+- release/workshop-description.md: 1.1.0, a What's new section, and the partner's steps
+  through the co-op room. The partner END TURN (READY) line is removed (hidden since 1.0.8),
+  and the detection-tiles known issue is removed (fixed in 1.0.5).
+- release/known-issues.md: 1.1 header; the simultaneous-moves row is removed (it is now a
+  feature); the early-death sighting from 1.0.18 is added as "seen once"; a 1.0.9-1.1.0
+  fixed line is added.
+- release/release-checklist.md: a 1.1 section; the Verbose item is checked.
+- checklists/release-11-friend.md: 2.3 no longer asks for END TURN (READY).
+
+**Checks:** tools/check_unrealscript.py over the 3 changed classes: 0 problems. All .uc files
+are CRLF. No 1.0.x version string is left in the mod (only comments). Not built or tested.
+
+- **Session 18 prompt log (continued):**
+  - **Prompt:** "Anything else on the docket I can add if they can't test for another hour?"
+    - **Provided:** advice to add no features before the release. Use the hour for part 0 and
+      the mod-mismatch check (1.0.13 Run 2 steps 2.1-2.5) while I write the docs. The log
+      noise from 1.0.13 is gone (5-6 NotifyConnectionClosed lines in the 1.0.18/1.0.19
+      laptop logs), and goal 12 is done.
+    - **Misreads / rule breaks:** none known.
+    - **How It Was Verified:** grep counts in m8-1018/1019 laptop logs; LOG.md goal 12 lines.
+  - **Prompt:** "Alright, fine. Let's just get this shippable as-is. Prep it for release and
+    I'll send them an archive of 1.1"
+    - **Provided:** the changes above.
+    - **Misreads / rule breaks:** my first release-11-friend.md asked the friend for END TURN
+      (READY), which the partner no longer has; fixed.
+    - **How It Was Verified:** syntax check 0 problems; CRLF scan; menu labels checked in
+      X2TC_CoopListener.uc L133-149 and X2TC_CoopRoom.uc L134-137. Not built.

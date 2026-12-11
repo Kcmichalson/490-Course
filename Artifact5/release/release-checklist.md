@@ -1,7 +1,22 @@
-# Release checklist (1.0.0)
+# Release checklist (1.0.0, then 1.1)
 
 Schedule: plans/m4-plan.md. Kc does every upload and every public step.
 Updated 2026-11-29 for the 1.0.0 build.
+
+## 1.1 (2026-12-10; plans/release-11-plan.md)
+- [x] Version 1.1.0; Verbose off by default; "what's new" bullets "New co-op room" and
+      "Move soldiers in parallel".
+- [x] Notes: `release/update-notes-1.1.md` (change note and What's new block).
+- [x] `release/workshop-description.md` and `release/known-issues.md` updated for 1.1.
+- [ ] Kc reads the three files above.
+- [ ] Build, package `--version 1.1.0`, and send the friend the zip.
+- [ ] Tonight's test passes: `checklists/release-11-friend.md` (solo part 0 and the Steam
+      friend), with logs read and recorded in LOG.md.
+- [ ] Upload with the Alternative Mod Uploader to item 3847962847: paste the change note
+      and the description, with the Highlander still listed as required.
+- [ ] After the upload: delete the local `Mods\X2TacticalCoop` on both PCs (and the
+      friend's), subscribe, and check that the Workshop copy loads with CO-OP (v1.1.0).
+- [ ] Record the upload and the build ID in LOG.md.
 
 ## Name
 - [x] **Release name** (Kc): Fireteam: Networked Co-Op. X2TacticalCoop
@@ -24,9 +39,8 @@ Updated 2026-11-29 for the 1.0.0 build.
       mission. Result: "add or remove it between missions". The Avenger
       save wasn't tested (no campaign save at hand).
 - [x] Version set to 1.0.0; Verbose log off by default.
-- [ ] **Before the next Workshop upload (1.1):** set `VERBOSE_DEFAULT =
-      false` in X2TC_CoopFixes.uc. Development builds since 1.0.8 have it
-      on (Kc, 2026-12-06).
+- [x] **Before the next Workshop upload (1.1):** set `VERBOSE_DEFAULT =
+      false` in X2TC_CoopFixes.uc. Done in 1.1.0 (2026-12-10).
 - [x] **Part C (Kc, 2026-11-29):** 1.0.0 built and played (Blacksite,
       join, squad split, 6 partner moves, LEAVE). Version 1.0.0 on both,
       verbose=False on both; the partner's log was 30 KB (0.9.x: 380-890

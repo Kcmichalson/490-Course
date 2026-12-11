@@ -1,4 +1,4 @@
-# Workshop description (1.0.0, paste-ready)
+# Workshop description (1.1.0, paste-ready)
 
 Paste everything between the two `BBCODE` lines into the Workshop page's
 description (Steam formats it with BBCode; about 5,000 characters, under
@@ -13,6 +13,13 @@ reports" line points at something.
 Two players, one XCOM squad. Fireteam adds networked two-player co-op to XCOM 2: War of the Chosen tactical missions, over Steam or a direct IP connection. No screen sharing or Parsec: each player plays on their own PC, with their own camera, and both of you can act during the same XCOM turn.
 
 [b]Free and unofficial. Not affiliated with, endorsed by, or supported by Firaxis Games or 2K.[/b]
+
+[h2]What's new in 1.1[/h2]
+[list]
+[*][b]Co-op room:[/b] CO-OP on the main menu opens a room to join by Steam or IP, rejoin your last host, and see the last mission's results.
+[*][b]Move soldiers in parallel:[/b] order your next soldier while the first one is still walking (Tab, H or click).
+[*]Faster mid-mission joins, the mission summary for the partner, and many fixes. Full list: Change Notes.
+[/list]
 
 [h2]What it does[/h2]
 [list]
@@ -34,10 +41,11 @@ Two players, one XCOM squad. Fireteam adds networked two-player co-op to XCOM 2:
 [/list]
 [b]Partner[/b]
 [list]
-[*]Start the game and stay on the main menu. The bottom row shows CO-OP (v1.0.0); the version must match the host's.
-[*]Accept the host's Steam invite. The mission loads and your screen catches up with the host's.
-[*]By IP instead: click CO-OP on the main menu, then JOIN BY IP, and type the host's address.
-[*]Click a tile to move (or press M / right-click to move to the cursor); Tab and H cycle your soldiers. CO-OP: END TURN (READY) tells the host you're done.
+[*]Start the game. The main menu's bottom row shows CO-OP (v1.1.0); the version must match the host's.
+[*]Click CO-OP to open the co-op room, then accept the host's Steam invite (or click JOIN (STEAM)). The mission loads and your screen catches up with the host's.
+[*]By IP instead: in the co-op room, click JOIN BY IP and type the host's address. REJOIN LAST HOST reconnects to the last address.
+[*]Click a tile to move (or press M / right-click to move to the cursor); Tab and H cycle your soldiers, and you can order the next one while the first is still walking.
+[*]After a mission, or if you leave, you return to the co-op room.
 [/list]
 
 [h2]Requirements[/h2]
@@ -68,7 +76,7 @@ Two players, one XCOM squad. Fireteam adds networked two-player co-op to XCOM 2:
 [*]After a skip-ahead or a mid-mission join, the partner may see a unit in an old spot until it moves again (visual only).
 [*]VIPs, civilians and hacked or mind-controlled enemies always belong to the host.
 [*]The host's hack closes on the partner's screen without showing the roll (the result applies normally).
-[*]For the partner, Ctrl+right-click waypoints don't work, doors open from the hotbar but not with a click, and detection-warning tiles don't show.
+[*]For the partner, Ctrl+right-click waypoints don't work, and doors open from the hotbar but not with a click.
 [*]The ADVENT crate airlift and some loot markers look wrong on the partner's screen.
 [*]The host can't save while the partner's action is playing; quicksave and quickload are off while connected.
 [*]Start the game before accepting an invite; an invite accepted while the game is closed doesn't join.
@@ -76,7 +84,7 @@ Two players, one XCOM squad. Fireteam adds networked two-player co-op to XCOM 2:
 
 [h2]Bug reports[/h2]
 [list]
-[*]Before playing, both players tick [b]Verbose log[/b] on CO-OP: EXPERIMENTAL FIXES. After the game closes, send Documents\My Games\XCOM2 War of the Chosen\XComGame\Logs\Launch.log from both PCs, with roughly when it happened and what you saw.
+[*]Before playing, both players tick [b]Verbose log[/b] (off by default) on CO-OP: EXPERIMENTAL FIXES. After the game closes, send Documents\My Games\XCOM2 War of the Chosen\XComGame\Logs\Launch.log from both PCs, with roughly when it happened and what you saw.
 [*]Post it in the Bug reports discussion on this page, or on the [url=https://discord.gg/YCNnvj2XuV]XCOM 2 modding Discord[/url] (search for "Fireteam" in the mod threads).
 [/list]
 

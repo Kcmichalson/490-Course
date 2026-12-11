@@ -63,7 +63,7 @@ const FIX_COUNT = 32;
 
 // The Verbose log switch at launch (true: playtest builds; false: Workshop releases).
 // 1.0.8: true in development builds until Kc asks for a Steam release (release checklist).
-const VERBOSE_DEFAULT = true;
+const VERBOSE_DEFAULT = false;
 // 1.0.8: smart follow (skipping own plain moves) defaults OFF so players follow own moves like SP.
 const SMART_CAMERA_DEFAULT = false;
 

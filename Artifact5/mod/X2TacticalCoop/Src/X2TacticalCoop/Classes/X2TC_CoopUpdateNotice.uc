@@ -41,8 +41,8 @@ class X2TC_CoopUpdateNotice extends UIPanel config(X2TacticalCoop_NullConfig);
 const NOTICE_NAME = 'X2TC_CoopUpdateNotice';
 
 // This release's notes: two bullets of 2-4 words (Kc's format).
-const BULLET_1 = "Mission results + follow cam";
-const BULLET_2 = "Simultaneous soldier moves";
+const BULLET_1 = "New co-op room";
+const BULLET_2 = "Move soldiers in parallel";
 
 const NOTICE_WIDTH = 240;   // 1.0.3 second look: about 40% narrower than the first 400 (Kc)
 const NOTICE_HEIGHT = 150;

@@ -12882,3 +12882,52 @@ ignored-invite fix idea).
       first message did describe what the blocked command was for, which may have read as
       asking to have it approved.
     - **Misreads / rule breaks:** none known.
+
+### 2026-12-12 — Session 20 (Claude): demo video for the Artifact 5 demo assignment
+- **Agent:** Claude Code (Sonnet 5.5). No mod changes; game build not tested this session
+  (footage only; recordings are from mod 0.8-0.9 test builds, release is 1.1.0, game build
+  8270065 per LOG).
+- **Planned:** plans/demo-video-plan.md (saved after Kc's answers). Kc handles the Artifact 5
+  card separately; this job is only the video.
+- **Changed:**
+  - demo/build_demo.py (new): cuts fixed sections from local/videos/ with ffmpeg, adds a title
+    and end card, writes and burns in an .ass caption file, joins with hard cuts, and fails if
+    the length is outside 60-120 s or the file is over 95 MB. Scratch files go to
+    local/demo-build/ (gitignored).
+  - demo/fireteam-demo.mp4 (output): 98.2 s, 1920x1080, 30 fps, H.264 + AAC, 55.8 MB.
+- **Contents (game sound only, hard cuts):** title card 6 s; CO-OP: SQUAD and FRIENDLY ACTION
+  (Nov2720265 no-voice 64-78); side by side host/partner (host Nov2820262 164.8-189.8, partner
+  recording +205.6 s, the partner recording's own game sound); the partner's Reaper in Shadow
+  (Nov252026 no-voice 125-137); Haven (Nov2720267 no-voice 64-78); the Hunter defeated
+  (Nov2720266 no-voice 130-144); end card 13 s (how it works, status, limits from
+  release/known-issues.md).
+- **Problems / notes:**
+  - Kc's showcase rules (no captions, no editing) were set aside for this submission by Kc.
+  - The mp4 holds game footage and goes in the public repo; Kc approved this.
+  - Nothing was watched or listened to in real time; checks were extracted frames and ffprobe.
+  - Soldier names on screen are the game's generated ones (as the footage README says).
+  - First cut had a caption claiming a hand-over at a moment the frames did not show it, and an
+    end-card line ("one at a time") the log does not back; both were reworded.
+- **Checks:** ffprobe: 98.23 s, h264 1920x1080 30 fps, aac; volumedetect mean -21 dB, max -2 dB.
+  Frames at 3, 10, 22, 30, 34, 45, 58, 70, 82, 94 s read: captions legible, no Start menu,
+  Claude Code window, Discord content or voice-chat lines (no-voice copies and the partner's
+  recording have none).
+
+- **Session 20 prompt log:**
+  - **Prompt:** "Hello, I need you to make a demo video with these specs [assignment text: 60-120 s,
+    captions, made by a script in demo/, run, ffprobe length check, mp4 committed] ... I will have
+    something else handle the card ... raw video in Artifact5\local\videos. First, give me a plan
+    of what you intend to make, then I'll approve it"
+    - **Provided:** a storyboard plan and four questions (name, captions, audio, repo).
+    - **Misreads / rule breaks:** none known.
+  - **Prompt:** "the mod's name is Fireteam: Tactical Co-op. You should read the current log to be
+    sure before you work on it."
+    - **Provided:** read LOG.md; every mention says "Fireteam: Networked Co-Op"; "Tactical Co-op"
+      only matches the 2016 mod and the X2TacticalCoop folder. Asked Kc.
+    - **How It Was Verified:** grep of LOG.md for both names.
+  - **Prompt:** [answers: name "Fireteam: Networked Co-Op"; captions "You have free reign, ignore
+    the rules in the showcase file. Those were specifically for online sharing, this is for the
+    submission"; audio "Game sound only"; repo "Yes, both in demo/"]
+    - **Provided:** plan saved, script written and run, video checked from frames.
+    - **Misreads / rule breaks:** my first caption set overclaimed (see Problems). Fixed.
+    - **How It Was Verified:** frame extraction at the caption times and ffprobe, as above.

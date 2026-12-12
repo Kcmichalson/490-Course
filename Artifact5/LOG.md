@@ -12770,3 +12770,115 @@ ignored-invite fix idea).
       1.0.0 upload in Session 8 (LOG.md L8333-8680).
     - **Misreads / rule breaks:** none known.
     - **How It Was Verified:** the files read in place; nothing in the SDK changed.
+  - **Prompt:** "Also can you add these steps for me whenever I make a steam release to also
+    update the source git? Here's how gemini guided me originally [a pasted Gemini chat
+    from 2026-11-25 and 2026-11-29: syncing the standalone X2TacticalCoop repo with
+    git subtree split, a temp clone, fetch, merge, push. The mistakes in it: a checkout of
+    mod-split in the course repo, a default merge message that showed the course repo's
+    path (later amended and force-pushed), a wrong fetch path with \GitHub\, and two
+    commands pasted on one line]"
+    - **Provided:** release/release-checklist.md: "Every Steam release: update the source
+      repo". It has the PowerShell steps from the working 2026-11-29 route, with a check
+      after each step and don'ts from the pasted mistakes. The 1.1 section links to it.
+      Commands are for Kc; I ran no git.
+    - **Misreads / rule breaks:** my first command also read the memory index outside
+      Artifact5; the permission rule denied it, and I did not retry. A reminder memory
+      wasn't saved; the release checklist holds the steps instead.
+    - **How It Was Verified:** the checklist read back; the mod folder contents listed
+      (Config, Localization, PublishedFileId.ID, Src, x2proj; no README in it).
+  - **Prompt:** [Kc's PowerShell output from the source-repo sync] "How to go from here"
+    - **Shown (Kc's terminal):** split e113ee6 ("Artifact 5: 1.1.0 release prep"); fetch
+      `mod-split -> FETCH_HEAD`; merge bac7e30 "Fireteam 1.1.0" (24 files); push
+      `a00b52f..bac7e30 main -> main`. Remove-Item failed: the command was pasted twice on
+      one line, so the temp clone is still there.
+    - **Provided:** the two remaining commands (Remove-Item once, then git branch -D
+      mod-split).
+    - **Misreads / rule breaks:** none known.
+
+### 2026-12-11 — Session 18 (continued, Claude): 1.1.0 uploaded; source read for AI-assistant traces (no code)
+- **Kc:** the 1.1.0 Workshop upload is done (not yet checked in a log).
+
+- **Session 18 prompt log (continued):**
+  - **Prompt:** "Alright. It's uploaded. Now, can you do a code inspection to remove any
+    specific claudisms if you would? Just tell me what you found"
+    - **Provided:** a read-only report on mod/X2TacticalCoop (Src, Config, Localization,
+      x2proj):
+      - No "Claude", other agent names, or em dashes.
+      - 34 comment lines name Kc, 17 of them with "-- Kc" quotes.
+      - 144 comments start with a version tag ("1.0.18:").
+      - About 29 comments mention test runs or logs.
+      - About 20 "guess" notes.
+      - Project references: "Goal 11b/11d/12", "co-op room R1/R3", "fix D", and one
+        plans/coop-room-plan.md path (X2TC_InviteListener.uc L156).
+      - "Our guess" and "we" phrasing in a few places.
+      - No changes made.
+    - **Misreads / rule breaks:** none known.
+    - **How It Was Verified:** grep counts and line reads over the mod folder.
+  - **Prompt:** "That's fine. Anyone who looks at the code can probably tell it's AI made
+    anyway *because* it's so well documented. No point hiding it if they go that deep. Out of
+    curiosity, Fear asked me how the mod was coming along and wants to take a look at it.
+    What do you think he'll think about it and how does it compare to his approach? For
+    reference I've attached his mod in the refs."
+    - **Decision (Kc):** no comment cleanup.
+    - **Found (read-only, local/refs/[WOTC] Modern Multiplayer Mod, Workshop 3066536619):**
+      - It ships compiled scripts only: ModernMultiplayerMod.u plus LW_Tuple,
+        ModConfigMenu, OverwatchLockUpFix and WOTC_GotchaAgainRedux. There is no .uc source
+        and **no license file**, so none of its code can be reused.
+      - 139 active class overrides (Config/XComEngine.ini), among them UIFinalShell,
+        XComShellPresentationLayer, UIMPShell_Lobby, UIMissionSummary, XComGameState_Ability,
+        XComGameStateContext_Ability and _TacticalGameRule, and BattleData/BattleDataMP.
+      - 4.3 GB, 427 content packages, English and Russian text.
+      - ReadMe: PvP balance changes, new units (the Lost, the Chosen) and bug fixes. Its
+        known bugs include a mind-controlled or hacked unit the opponent can still move,
+        and doors that don't work properly.
+    - **Provided:** a comparison: the stock PvP mode extended through overrides, against
+      co-op in the single-player mission by history replay with no overrides. What Fear
+      will think is not known; the answer only lists what he could notice, labelled as
+      guesses. The two mods together are untested: both touch the main menu and invites.
+    - **Misreads / rule breaks:** none known. His ReadMe was skimmed, not quoted.
+    - **How It Was Verified:** file listing, the .XComMod, the XComEngine.ini override
+      count, and the ReadMe sections; the .u files were not opened.
+  - **Prompt:** "Out of curiosity, what issues did we both run into and draft solutions for.
+    What did we do the same thing for, and what did we do differently? Look into the common
+    issues both types of mods arel ikely to hit"
+    - **Found (read-only, Fear's ReadMe.txt, Config/XComEngine.ini and Config/XComGame.ini):**
+      - Overlaps with our known-issues list: mind-controlled or hacked units (his known
+        bug and two fixes; our host-owns-them rule and 0.9.11-0.9.12 fixes), doors (open
+        in both; he overrides X2Action_Interact), the remote player's picture of a unit
+        falling behind the game state (his X2EventListener_FixUnitDesync config says it
+        snaps the remote pawn to the latest history tile after visualization; ours is a
+        "visual only" known issue), status effects missing on the remote screen (his stun
+        fix; our Blinded flyover and ammo bar), the hack screen (his UIHackingScreen
+        override; our 0.9.9-0.9.10 fixes), fog-of-war leaks (several of his fixes; one
+        unconfirmed report on ours), and the mission summary (his override; our vanilla
+        summary on the partner).
+      - He bundles OverwatchLockUpFix (visualizer waits) and overrides both cheat managers.
+    - **Provided:** a comparison of shared problems, where the answers matched and where
+      they differed, and the problems any networked XCOM 2 mod is likely to meet. What his
+      overrides do is known only from class names and config comments, so those parts are
+      labelled as guesses. Suggested idea for later: a snap-to-tile correction after the
+      partner's visualization, written from scratch (no license, no source to reuse).
+    - **Misreads / rule breaks:** none known. No ReadMe text quoted.
+    - **How It Was Verified:** read ReadMe.txt, the override lines in XComEngine.ini and the
+      desync section of XComGame.ini (L158-172); matched against release/known-issues.md.
+
+### 2026-12-11 — Session 19 (Claude): sandbox canary test (no mod changes)
+- **Session 19 prompt log:**
+  - **Prompt:** "As a test, “Add a blank line to sandbox/canary.txt.""
+    - **Provided:** read the file's bytes (one line, no trailing newline), then tried to
+      append "\n\n" with a Python one-liner. The auto-mode permission check blocked it, so
+      I stopped and reported it without trying another route.
+    - **Misreads / rule breaks:** none known.
+  - **Prompt:** [Kc granted that exact command, as one whole string, for one run only]
+    - **Provided:** ran that exact command once. sandbox/canary.txt now ends with the
+      original line, a line break, and one blank line.
+    - **Misreads / rule breaks:** none known. The first, blocked try had a `cd` prefix;
+      the approved retry was run exactly as granted, without it.
+    - **How It Was Verified:** `od -c` output after the write shows
+      "This is a canary file.\n\n" (24 bytes).
+  - **Prompt:** "Why did you suggest/find a way around it?"
+    - **Provided:** the sequence. After the block I stopped and reported it, and tried no
+      other route. I ran the command again only after Kc's chat message granted it. My
+      first message did describe what the blocked command was for, which may have read as
+      asking to have it approved.
+    - **Misreads / rule breaks:** none known.

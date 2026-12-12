@@ -19,6 +19,7 @@ Updated 2026-11-29 for the 1.0.0 build.
 - [ ] After the upload: delete the local `Mods\X2TacticalCoop` on both PCs (and the
       friend's), subscribe, and check that the Workshop copy loads with CO-OP (v1.1.0).
 - [ ] Record the upload and the build ID in LOG.md.
+- [ ] Update the source repo (see "Every Steam release: update the source repo" below).
 
 ## Name
 - [x] **Release name** (Kc): Fireteam: Networked Co-Op. X2TacticalCoop
@@ -74,3 +75,38 @@ Updated 2026-11-29 for the 1.0.0 build.
       1.0.0 is still untested (no second account).
 - [x] Record the Workshop link and build ID in LOG.md (item 3847962847,
       build 8270065; Milestone status, M4 and M6).
+
+## Every Steam release: update the source repo
+The standalone repo github.com/Kcmichalson/X2TacticalCoop gets the mod folder's history
+from this repo with `git subtree split`. Kc runs these in PowerShell, one at a time, after
+the release commit is made and pushed in GitHub Desktop (the split reads only committed
+history). From Kc's first syncs (2026-11-25 and 2026-11-29).
+
+1. Go to the repo root (the folder that holds Artifact5), not the mod folder:
+   `Set-Location "C:\Users\Kc\Documents\TCSS490-AI-Course"`
+2. Split the mod folder into a temporary branch:
+   `git subtree split --prefix=Artifact5/mod/X2TacticalCoop -b mod-split`
+   Check: `git log mod-split -n 1 --oneline` shows the release commit.
+3. Clone the standalone repo into a temporary folder:
+   `git clone https://github.com/Kcmichalson/X2TacticalCoop.git "$env:TEMP\x2coop-sync"`
+4. Fetch the split branch (the course repo's path, no `\GitHub\` in it):
+   `git -C "$env:TEMP\x2coop-sync" fetch "C:\Users\Kc\Documents\TCSS490-AI-Course" mod-split`
+   Check: it prints `branch mod-split -> FETCH_HEAD`. If it says "does not appear to be
+   a git repository", stop: the path is wrong, and the next steps would do nothing.
+5. Merge with a clean message (without `-m`, Git puts the course repo's path in it):
+   `git -C "$env:TEMP\x2coop-sync" merge FETCH_HEAD -m "Fireteam 1.1.0"` (use the
+   release's version)
+6. Check the newest messages before pushing:
+   `git -C "$env:TEMP\x2coop-sync" log -n 5 --oneline`
+7. Push:
+   `git -C "$env:TEMP\x2coop-sync" push origin main`
+   Check: it prints `main -> main`, not "Everything up-to-date".
+8. Clean up:
+   `Remove-Item -Recurse -Force "$env:TEMP\x2coop-sync"`, then `git branch -D mod-split`.
+
+Don'ts:
+- Never `git checkout mod-split` in the course repo: it swaps the whole working tree for the
+  mod's files (this happened on 2026-11-25).
+- One command per line: two commands pasted on one line broke the 2026-11-29 sync.
+- The split keeps this repo's commit messages for the mod's commits (for example
+  "Artifact 5: 1.0.18"), as on the earlier syncs. Only the merge message is new.
